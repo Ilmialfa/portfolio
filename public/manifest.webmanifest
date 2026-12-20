@@ -1,0 +1,22 @@
+{
+  "name": "Arka Samudra — Portofolio Lautan 3D Interaktif",
+  "short_name": "Ocean Portfolio",
+  "description": "Portofolio 3D interaktif bertema lautan berbasis Three.js, GSAP ScrollTrigger, dan Astro.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#020c18",
+  "theme_color": "#04182b",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

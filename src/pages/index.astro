@@ -1,0 +1,957 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import seedData from '../data/portfolio.json';
+
+const initialTitle = `${seedData.profile.name} — Portofolio Lautan 3D Interaktif`;
+const initialDesc = seedData.profile.tagline || 'Mulai dari jembatan kayu di dermaga, diseruduk kucing oranye, jatuh ke lautan, lalu berenang bebas menjelajahi portofolio 3D.';
+---
+
+<BaseLayout title={initialTitle} description={initialDesc}>
+  <!-- Preloader: dark blueprint grid + glowing circular portal reveal showing live 3D harbor! -->
+  <div id="preloader" role="status" aria-live="polite">
+    <div class="preloader-head">
+      <div class="preloader-emblem" aria-hidden="true">
+        <svg width="38" height="38" viewBox="0 0 64 64" fill="none">
+          <path d="M10 32 L22 21 L20 32 L22 43 Z" fill="#fb923c" />
+          <ellipse cx="36" cy="32" rx="18" ry="11" fill="#f97316" />
+          <path d="M31 21 Q38 12 45 22 Z" fill="#fde047" />
+          <path d="M34 22 Q31 32 34 42" stroke="#fff" stroke-width="3.4" stroke-linecap="round" />
+          <path d="M43 24 Q40.5 32 43 40" stroke="#fff" stroke-width="2.4" stroke-linecap="round" />
+          <circle cx="48" cy="29.5" r="3" fill="#0f172a" />
+          <circle cx="49" cy="28.5" r="1.1" fill="#fff" />
+        </svg>
+      </div>
+      <h1 class="preloader-title" id="preloader-name">{seedData.profile.name}</h1>
+      <p class="preloader-sub" id="preloader-tagline">{initialDesc}</p>
+    </div>
+
+    <div class="portal-window">
+      <svg class="portal-ring-svg" viewBox="0 0 240 240" aria-hidden="true">
+        <defs>
+          <linearGradient id="portalGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#38bdf8" />
+            <stop offset="52%" stop-color="#2dd4bf" />
+            <stop offset="100%" stop-color="#fb923c" />
+          </linearGradient>
+        </defs>
+        <circle class="portal-ring-track" cx="120" cy="120" r="110" />
+        <circle class="portal-ring-fill" id="portal-ring-fill" cx="120" cy="120" r="110" />
+      </svg>
+
+      <div class="portal-center-info">
+        <div class="portal-pct-big" id="progress-pct">0%</div>
+        <div class="portal-status-text" id="progress-status">Menyiapkan samudra...</div>
+      </div>
+
+      <button id="btn-start" class="btn btn-primary portal-click-btn" disabled>
+        Menyiapkan...
+      </button>
+    </div>
+
+    <div class="preloader-foot">
+      <div class="preloader-actions">
+        <button id="btn-preloader-audio" class="btn btn-sm" type="button">Suara: On</button>
+        <button id="btn-preloader-cv" class="btn btn-sm" type="button">Lihat Ringkasan 2D</button>
+      </div>
+      <div class="preloader-tips">
+        Scroll untuk adegan si kucing oranye &bull; <span class="kbd">WASD</span> Berenang &bull; <span class="kbd">C</span> Ganti Kamera 3P / POV Ikan &bull; <span class="kbd">E</span> Buka Monumen
+      </div>
+    </div>
+  </div>
+
+  <!-- Fullscreen Three.js Canvas -->
+  <div id="canvas-container" aria-label="Dunia Lautan 3D Interaktif"></div>
+
+  <!-- Waking-up underwater blur & vignette optical overlay -->
+  <div id="wake-overlay" aria-hidden="true"></div>
+
+  <!-- First-Person "POV Ikan" peripheral delicate translucent fins + caustic vignette + dash streaks -->
+  <div id="fpv-overlay" aria-hidden="true">
+    <div class="fpv-caustic-rim"></div>
+    <div class="fpv-streaks">
+      <span></span><span></span><span></span><span></span><span></span><span></span>
+    </div>
+    <svg class="fpv-fin fpv-fin-left" viewBox="0 0 180 120" fill="none">
+      <defs>
+        <linearGradient id="finGradL" x1="0" y1="88" x2="152" y2="32" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#ea580c" stop-opacity="0.94" />
+          <stop offset="52%" stop-color="#fb923c" stop-opacity="0.72" />
+          <stop offset="100%" stop-color="#fef08a" stop-opacity="0.16" />
+        </linearGradient>
+      </defs>
+      <path d="M0 98 C18 32, 86 14, 152 38 C118 68, 86 90, 44 106 Z" fill="url(#finGradL)" />
+      <path d="M6 88 Q68 48 140 38 M12 95 Q70 68 118 56 M20 101 Q70 84 96 76" stroke="rgba(255,250,235,0.72)" stroke-width="2" stroke-linecap="round" />
+    </svg>
+    <svg class="fpv-fin fpv-fin-right" viewBox="0 0 180 120" fill="none">
+      <defs>
+        <linearGradient id="finGradR" x1="180" y1="88" x2="28" y2="32" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#ea580c" stop-opacity="0.94" />
+          <stop offset="52%" stop-color="#fb923c" stop-opacity="0.72" />
+          <stop offset="100%" stop-color="#fef08a" stop-opacity="0.16" />
+        </linearGradient>
+      </defs>
+      <path d="M180 98 C162 32, 94 14, 28 38 C62 68, 94 90, 136 106 Z" fill="url(#finGradR)" />
+      <path d="M174 88 Q112 48 40 38 M168 95 Q110 68 62 56 M160 101 Q110 84 84 76" stroke="rgba(255,250,235,0.72)" stroke-width="2" stroke-linecap="round" />
+    </svg>
+    <div class="fpv-visor-badge">POV Ikan &bull; Tekan C untuk 3P</div>
+  </div>
+
+  <!-- Virtual scroll rail for GSAP ScrollTrigger intro (hidden once swimming) -->
+  <div id="intro-scroll-spacer" aria-hidden="true"></div>
+
+  <!-- Boundary Current Warning -->
+  <div id="boundary-warning" class="hidden">
+    Arus samudra terlalu deras — berenanglah kembali ke area teluk
+  </div>
+
+  <!-- Intro Storyline Overlay -->
+  <div id="intro-hud" class="hidden">
+    <div class="intro-banner glass-strong">
+      <div>
+        <p class="intro-headline" id="intro-headline">Kamu seekor ikan yang terlempar di jembatan kayu dermaga...</p>
+        <p class="intro-desc" id="intro-desc">
+          Scroll perlahan agar si <span id="cat-name-label">Oyen</span> mendekat & menyerudukmu ke lautan, atau putar otomatis.
+        </p>
+      </div>
+      <div class="intro-bar">
+        <div class="intro-bar-fill" id="intro-bar-fill"></div>
+      </div>
+      <div class="intro-btns">
+        <button id="btn-intro-auto" class="btn btn-orange btn-sm">Putar Otomatis</button>
+        <button id="btn-intro-skip" class="btn btn-sm">Langsung Berenang &rarr;</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main HUD Overlay -->
+  <div class="hud-layer">
+    <div style="display:flex;flex-direction:column;width:100%;">
+      <div class="hud-top">
+        <div class="hud-brand glass">
+          <div class="hud-avatar" id="hud-avatar">{seedData.profile.avatarInitials}</div>
+          <div class="hud-brand-text">
+            <span class="hud-brand-name" id="hud-name">{seedData.profile.name}</span>
+            <span class="hud-brand-sub">
+              <span class="zone-dot" id="hud-zone-dot"></span>
+              <span id="hud-zone-label">Dermaga Kayu</span>
+              <span>&bull;</span>
+              <span id="hud-depth">0.0 m</span>
+            </span>
+          </div>
+        </div>
+
+        <div class="hud-actions">
+          <span class="hud-stat-pill glass" id="hud-pearls" title="Mutiara emas yang ditemukan">
+            &#9679; 0/12
+          </span>
+          <button id="btn-camera" class="btn glass btn-sm" title="Ganti Kamera (C)">
+            Kamera: 3P
+          </button>
+          <button id="btn-audio" class="btn glass btn-sm" title="Suara Laut (M)">
+            Suara: On
+          </button>
+          <button id="btn-quality" class="btn glass btn-sm" title="Kualitas Grafis">
+            Grafis: Tinggi
+          </button>
+          <button id="btn-cv" class="btn btn-primary btn-sm">
+            Ringkasan 2D
+          </button>
+          <button id="btn-replay" class="btn glass btn-sm" title="Ulangi Adegan Jembatan & Kucing">
+            Intro
+          </button>
+          <a href="/admin" class="btn glass btn-sm" title="Kelola Portofolio">
+            Admin
+          </a>
+        </div>
+      </div>
+
+      <!-- Quick Zone Navigation Dock -->
+      <nav class="zone-dock glass hidden" id="zone-dock" aria-label="Navigasi Zona Lautan"></nav>
+
+      <!-- Narrative Floating Toast (normal flow below dock so it never overlaps on mobile!) -->
+      <div id="cue-toast" class="glass" role="status" aria-live="polite"></div>
+    </div>
+
+    <!-- Bottom Explore HUD -->
+    <div class="hud-bottom hidden" id="explore-bottom">
+      <div class="controls-card glass">
+        <span><span class="kbd">WASD</span> Berenang</span>
+        <span><span class="kbd">Space</span> Naik / Lompat</span>
+        <span><span class="kbd">Q</span> Selam</span>
+        <span><span class="kbd">Shift</span> Cepat</span>
+        <span><span class="kbd">Drag</span> Kamera</span>
+        <span><span class="kbd">C</span> 1P/3P</span>
+        <span><span class="kbd">E</span> Buka</span>
+      </div>
+
+      <!-- Touch Controls for Mobile -->
+      <div id="touch-controls">
+        <div class="joystick-pad glass" id="joystick-pad">
+          <div class="joystick-knob" id="joystick-knob"></div>
+        </div>
+        <div class="touch-vert">
+          <button class="btn glass btn-sm" id="touch-up">Naik</button>
+          <button class="btn glass btn-sm" id="touch-down">Selam</button>
+          <button class="btn btn-orange btn-sm" id="touch-dash">Dash</button>
+        </div>
+      </div>
+
+      <!-- Interactive Circular Sonar Minimap -->
+      <div class="minimap-wrap">
+        <canvas id="minimap-canvas" width="272" height="272" title="Klik titik zona di sonar untuk berenang otomatis"></canvas>
+        <span class="minimap-caption" id="minimap-caption">Sonar Lautan &bull; klik zona</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Monument Proximity Prompt -->
+  <button id="interact-prompt" class="glass-strong hidden"></button>
+
+  <!-- Monument Detail Modal -->
+  <div id="monument-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card glass-strong">
+      <button id="modal-close" class="modal-close" aria-label="Tutup">&times;</button>
+      <div id="modal-content"></div>
+    </div>
+  </div>
+
+  <!-- Full 2D Portfolio / CV Drawer -->
+  <div id="cv-drawer" class="drawer-backdrop hidden" role="dialog" aria-modal="true" aria-label="Ringkasan Portofolio 2D">
+    <div class="drawer-panel glass-strong">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;">
+        <h2 style="margin:0;font-family:var(--font-display);font-size:1.35rem;">Ringkasan Portofolio</h2>
+        <div style="display:flex;gap:0.5rem;">
+          <a href="/admin" class="btn btn-sm">Kelola / Admin</a>
+          <button id="cv-close" class="btn btn-sm">Tutup &times;</button>
+        </div>
+      </div>
+      <div id="cv-content"></div>
+    </div>
+  </div>
+
+  <script>
+    import { loadPortfolioData, OCEAN_ZONES, sanitizeUrl } from '../lib/portfolioStore';
+    import type { MonumentPayload, OceanZone, PortfolioData, WorldHudState } from '../lib/types';
+    import { OceanWorld } from '../three/OceanWorld';
+
+    // Safe DOM creation helper (prevents XSS from user-edited admin data)
+    function makeEl<K extends keyof HTMLElementTagNameMap>(
+      tag: K,
+      className?: string,
+      text?: string
+    ): HTMLElementTagNameMap[K] {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (typeof text === 'string') node.textContent = text;
+      return node;
+    }
+
+    function makeSafeLink(label: string, rawUrl: string, className = 'btn btn-primary btn-sm'): HTMLAnchorElement | null {
+      const href = sanitizeUrl(rawUrl);
+      if (!href) return null;
+      const a = document.createElement('a');
+      a.className = className;
+      a.textContent = label;
+      a.href = href;
+      if (!href.startsWith('mailto:') && !href.startsWith('/')) {
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+      }
+      return a;
+    }
+
+    let portfolio: PortfolioData = loadPortfolioData();
+    let world: OceanWorld | null = null;
+    let cueTimer: number | null = null;
+    const RING_CIRCUMFERENCE = 2 * Math.PI * 110;
+    const qualities: ('high' | 'medium' | 'low')[] = ['high', 'medium', 'low'];
+    const qualityLabels = { high: 'Tinggi', medium: 'Sedang', low: 'Ringan' };
+
+    const preloader = document.getElementById('preloader')!;
+    const portalRingFill = document.getElementById('portal-ring-fill') as unknown as SVGCircleElement;
+    const progressPct = document.getElementById('progress-pct')!;
+    const progressStatus = document.getElementById('progress-status')!;
+    const btnStart = document.getElementById('btn-start') as HTMLButtonElement;
+    const btnPreloaderAudio = document.getElementById('btn-preloader-audio')!;
+    const btnPreloaderCv = document.getElementById('btn-preloader-cv')!;
+    const canvasContainer = document.getElementById('canvas-container')!;
+    const introSpacer = document.getElementById('intro-scroll-spacer')!;
+    const wakeOverlay = document.getElementById('wake-overlay')!;
+    const fpvOverlay = document.getElementById('fpv-overlay')!;
+    const cueToast = document.getElementById('cue-toast')!;
+    const introHud = document.getElementById('intro-hud')!;
+    const introHeadline = document.getElementById('intro-headline')!;
+    const introDesc = document.getElementById('intro-desc')!;
+    const introBarFill = document.getElementById('intro-bar-fill')!;
+    const zoneDock = document.getElementById('zone-dock')!;
+    const exploreBottom = document.getElementById('explore-bottom')!;
+    const interactPrompt = document.getElementById('interact-prompt')!;
+    const boundaryWarning = document.getElementById('boundary-warning')!;
+    const modal = document.getElementById('monument-modal')!;
+    const modalContent = document.getElementById('modal-content')!;
+    const modalClose = document.getElementById('modal-close')!;
+    const cvDrawer = document.getElementById('cv-drawer')!;
+    const cvContent = document.getElementById('cv-content')!;
+    const cvClose = document.getElementById('cv-close')!;
+    const minimap = document.getElementById('minimap-canvas') as HTMLCanvasElement;
+    const mmCtx = minimap.getContext('2d')!;
+
+    const btnCamera = document.getElementById('btn-camera')!;
+    const btnAudio = document.getElementById('btn-audio')!;
+    const btnQuality = document.getElementById('btn-quality')!;
+    const btnCv = document.getElementById('btn-cv')!;
+    const btnReplay = document.getElementById('btn-replay')!;
+    const btnIntroAuto = document.getElementById('btn-intro-auto')!;
+    const btnIntroSkip = document.getElementById('btn-intro-skip')!;
+
+    function syncProfileLabels() {
+      document.getElementById('preloader-name')!.textContent = portfolio.profile.name;
+      document.getElementById('preloader-tagline')!.textContent =
+        portfolio.profile.tagline || 'Mulai dari jembatan kayu di dermaga, diseruduk kucing oranye, jatuh ke lautan, lalu berenang bebas menjelajahi portofolio 3D.';
+      document.getElementById('hud-name')!.textContent = portfolio.profile.name;
+      document.getElementById('hud-avatar')!.textContent = portfolio.profile.avatarInitials || 'AS';
+      document.getElementById('cat-name-label')!.textContent = portfolio.profile.catName || 'Oyen';
+      btnQuality.textContent = `Grafis: ${qualityLabels[portfolio.settings.quality]}`;
+    }
+
+    function showCue(message: string, accent = '#38bdf8') {
+      cueToast.textContent = message;
+      cueToast.style.borderColor = accent;
+      cueToast.classList.add('visible');
+      if (cueTimer) window.clearTimeout(cueTimer);
+      cueTimer = window.setTimeout(() => cueToast.classList.remove('visible'), 3600);
+    }
+
+    function buildZoneDock() {
+      zoneDock.replaceChildren();
+      OCEAN_ZONES.forEach((zone) => {
+        const chip = makeEl('button', 'zone-chip');
+        chip.dataset.zoneId = zone.id;
+        const dot = makeEl('span', 'zone-dot');
+        dot.style.background = zone.color;
+        dot.style.color = zone.color;
+        chip.append(dot, makeEl('span', '', zone.shortLabel));
+        chip.addEventListener('click', () => world?.swimToZone(zone.id));
+        zoneDock.append(chip);
+      });
+    }
+
+    function syncOverlayInputBlock() {
+      const blocked = !modal.classList.contains('hidden') || !cvDrawer.classList.contains('hidden');
+      world?.setInputBlocked(blocked);
+    }
+
+    function openMonumentModal(payload: MonumentPayload) {
+      modalContent.replaceChildren();
+      const makeModalTitle = (text: string) => {
+        const h3 = makeEl('h3', 'modal-title', text);
+        h3.id = 'modal-title';
+        return h3;
+      };
+
+      if (payload.kind === 'profile') {
+        const p = payload.data;
+        modalContent.append(
+          makeEl('div', 'modal-kicker', 'Profil & Tentang Saya'),
+          makeModalTitle(p.name),
+          makeEl('div', 'modal-meta', `${p.role} • ${p.location} • ${p.availability}`),
+          makeEl('p', 'modal-body', p.bio)
+        );
+        const row = makeEl('div', 'social-row');
+        if (p.email.trim()) {
+          const mailLink = makeSafeLink(`Email: ${p.email.trim()}`, `mailto:${p.email.trim()}`, 'btn btn-primary btn-sm');
+          if (mailLink) row.append(mailLink);
+        }
+        const cvBtn = makeEl('button', 'btn btn-sm', 'Lihat Semua Data 2D');
+        cvBtn.addEventListener('click', () => {
+          closeModal();
+          openCvDrawer();
+        });
+        row.append(cvBtn);
+        modalContent.append(row);
+      } else if (payload.kind === 'project') {
+        const pr = payload.data;
+        modalContent.append(
+          makeEl('div', 'modal-kicker', `Proyek • ${pr.category}`),
+          makeModalTitle(pr.title),
+          makeEl('div', 'modal-meta', `Tahun ${pr.year}${pr.featured ? ' • Karya Unggulan' : ''}`),
+          makeEl('p', 'modal-body', pr.description || pr.summary)
+        );
+        const tags = makeEl('div', 'tag-row');
+        pr.tech.forEach((t) => tags.append(makeEl('span', 'tag', t)));
+        modalContent.append(tags);
+        const actions = makeEl('div', 'social-row');
+        const live = makeSafeLink('Buka Live Demo ↗', pr.liveUrl, 'btn btn-primary btn-sm');
+        const repo = makeSafeLink('Kode GitHub ↗', pr.repoUrl, 'btn btn-sm');
+        if (live) actions.append(live);
+        if (repo) actions.append(repo);
+        modalContent.append(actions);
+      } else if (payload.kind === 'experience') {
+        const ex = payload.data;
+        modalContent.append(
+          makeEl('div', 'modal-kicker', 'Pengalaman'),
+          makeModalTitle(ex.role),
+          makeEl('div', 'modal-meta', `${ex.organization} • ${ex.location} • ${ex.period}`),
+          makeEl('p', 'modal-body', ex.description)
+        );
+        if (ex.highlights.length > 0) {
+          const ul = makeEl('ul', 'highlight-list');
+          ex.highlights.forEach((h) => ul.append(makeEl('li', '', h)));
+          modalContent.append(ul);
+        }
+      } else if (payload.kind === 'education') {
+        const ed = payload.data;
+        modalContent.append(
+          makeEl('div', 'modal-kicker', 'Pendidikan'),
+          makeModalTitle(ed.degree),
+          makeEl('div', 'modal-meta', `${ed.institution} • ${ed.period} • ${ed.score}`),
+          makeEl('p', 'modal-body', ed.description)
+        );
+      } else if (payload.kind === 'achievement') {
+        const ac = payload.data;
+        modalContent.append(
+          makeEl('div', 'modal-kicker', `Prestasi • Tingkat ${ac.level}`),
+          makeModalTitle(ac.title),
+          makeEl('div', 'modal-meta', `${ac.issuer} • ${ac.year}`),
+          makeEl('p', 'modal-body', ac.description)
+        );
+        const cred = makeSafeLink('Lihat Sertifikat ↗', ac.credentialUrl, 'btn btn-orange btn-sm');
+        if (cred) modalContent.append(cred);
+      } else if (payload.kind === 'skill') {
+        const sk = payload.data;
+        modalContent.append(
+          makeEl('div', 'modal-kicker', `Keahlian • ${sk.category}`),
+          makeModalTitle(sk.name),
+          makeEl('div', 'modal-meta', `Tingkat penguasaan: ${sk.level}%`)
+        );
+        const track = makeEl('div', 'skill-bar-track');
+        const fill = makeEl('div', 'skill-bar-fill');
+        fill.style.width = `${sk.level}%`;
+        track.append(fill);
+        modalContent.append(track);
+      } else if (payload.kind === 'social') {
+        const s = payload.data;
+        modalContent.append(
+          makeEl('div', 'modal-kicker', `Media Sosial • ${s.platform.toUpperCase()}`),
+          makeModalTitle(s.label),
+          makeEl('div', 'modal-meta', s.handle),
+          makeEl('p', 'modal-body', `Terhubung langsung lewat ${s.label} untuk diskusi proyek, kolaborasi kreatif, atau sekadar menyapa!`)
+        );
+        const actions = makeEl('div', 'social-row');
+        const link = makeSafeLink(`Kunjungi ${s.label} ↗`, s.url, 'btn btn-primary btn-sm');
+        if (link) actions.append(link);
+        const copyBtn = makeEl('button', 'btn btn-sm', 'Salin Handle');
+        copyBtn.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(s.handle || s.url);
+            copyBtn.textContent = 'Tersalin ✓';
+          } catch {
+            copyBtn.textContent = s.handle;
+          }
+        });
+        actions.append(copyBtn);
+        modalContent.append(actions);
+      }
+
+      modal.classList.remove('hidden');
+      syncOverlayInputBlock();
+    }
+
+    function closeModal() {
+      modal.classList.add('hidden');
+      syncOverlayInputBlock();
+    }
+
+    function closeCvDrawer() {
+      cvDrawer.classList.add('hidden');
+      syncOverlayInputBlock();
+    }
+
+    function openCvDrawer() {
+      portfolio = loadPortfolioData();
+      cvContent.replaceChildren();
+
+      // Profile header
+      const hero = makeEl('div', 'drawer-section');
+      hero.style.marginTop = '1.2rem';
+      hero.append(
+        makeEl('h3', '', `${portfolio.profile.name} (${portfolio.profile.role})`),
+        makeEl('p', 'modal-meta', portfolio.profile.tagline),
+        makeEl('p', 'modal-body', portfolio.profile.bio)
+      );
+      const socialRow = makeEl('div', 'social-row');
+      portfolio.socials
+        .filter((s) => s.enabled)
+        .forEach((s) => {
+          const a = makeSafeLink(`${s.label}: ${s.handle}`, s.url, 'btn btn-sm');
+          if (a) {
+            a.style.borderColor = s.color;
+            socialRow.append(a);
+          }
+        });
+      hero.append(socialRow);
+      cvContent.append(hero);
+
+      // Projects
+      const projSec = makeEl('div', 'drawer-section');
+      projSec.append(makeEl('h3', '', `Proyek (${portfolio.projects.length})`));
+      const pGrid = makeEl('div', 'cv-grid');
+      portfolio.projects.forEach((p) => {
+        const card = makeEl('div', 'cv-card');
+        card.append(
+          makeEl('h4', '', p.featured ? `★ ${p.title}` : p.title),
+          makeEl('div', 'modal-meta', `${p.category} • ${p.year}${p.featured ? ' • Unggulan' : ''}`),
+          makeEl('p', '', p.summary)
+        );
+        const tags = makeEl('div', 'tag-row');
+        tags.style.margin = '0.6rem 0';
+        p.tech.forEach((t) => tags.append(makeEl('span', 'tag', t)));
+        card.append(tags);
+        const links = makeEl('div', 'social-row');
+        const live = makeSafeLink('Demo ↗', p.liveUrl, 'btn btn-primary btn-sm');
+        const repo = makeSafeLink('Repo ↗', p.repoUrl, 'btn btn-sm');
+        if (live) links.append(live);
+        if (repo) links.append(repo);
+        card.append(links);
+        pGrid.append(card);
+      });
+      projSec.append(pGrid);
+      cvContent.append(projSec);
+
+      // Experience
+      const expSec = makeEl('div', 'drawer-section');
+      expSec.append(makeEl('h3', '', 'Pengalaman'));
+      portfolio.experiences.forEach((ex) => {
+        const card = makeEl('div', 'cv-card');
+        card.style.marginBottom = '0.7rem';
+        card.append(
+          makeEl('h4', '', `${ex.role} — ${ex.organization}`),
+          makeEl('div', 'modal-meta', `${ex.location} • ${ex.period}`),
+          makeEl('p', '', ex.description)
+        );
+        if (ex.highlights.length > 0) {
+          const ul = makeEl('ul', 'highlight-list');
+          ul.style.marginTop = '0.5rem';
+          ul.style.marginBottom = '0';
+          ex.highlights.forEach((h) => ul.append(makeEl('li', '', h)));
+          card.append(ul);
+        }
+        expSec.append(card);
+      });
+      cvContent.append(expSec);
+
+      // Education
+      const eduSec = makeEl('div', 'drawer-section');
+      eduSec.append(makeEl('h3', '', 'Pendidikan'));
+      const eduGrid = makeEl('div', 'cv-grid');
+      portfolio.education.forEach((ed) => {
+        const card = makeEl('div', 'cv-card');
+        card.append(
+          makeEl('h4', '', ed.degree),
+          makeEl('div', 'modal-meta', `${ed.institution} • ${ed.period} • ${ed.score}`),
+          makeEl('p', '', ed.description)
+        );
+        eduGrid.append(card);
+      });
+      eduSec.append(eduGrid);
+      cvContent.append(eduSec);
+
+      // Achievements
+      const achSec = makeEl('div', 'drawer-section');
+      achSec.append(makeEl('h3', '', 'Prestasi & Penghargaan'));
+      const achGrid = makeEl('div', 'cv-grid');
+      portfolio.achievements.forEach((ac) => {
+        const card = makeEl('div', 'cv-card');
+        card.append(
+          makeEl('h4', '', ac.title),
+          makeEl('div', 'modal-meta', `${ac.issuer} • ${ac.level} • ${ac.year}`),
+          makeEl('p', '', ac.description)
+        );
+        const cred = makeSafeLink('Sertifikat ↗', ac.credentialUrl, 'btn btn-orange btn-sm');
+        if (cred) {
+          cred.style.marginTop = '0.6rem';
+          card.append(cred);
+        }
+        achGrid.append(card);
+      });
+      achSec.append(achGrid);
+      cvContent.append(achSec);
+
+      // Skills
+      const skSec = makeEl('div', 'drawer-section');
+      skSec.append(makeEl('h3', '', 'Keahlian & Teknologi'));
+      portfolio.skills.forEach((sk) => {
+        const row = makeEl('div', 'skill-bar-row');
+        const head = makeEl('div', 'skill-bar-head');
+        head.append(makeEl('span', '', `${sk.name} (${sk.category})`), makeEl('strong', '', `${sk.level}%`));
+        const tr = makeEl('div', 'skill-bar-track');
+        const fl = makeEl('div', 'skill-bar-fill');
+        fl.style.width = `${sk.level}%`;
+        tr.append(fl);
+        row.append(head, tr);
+        skSec.append(row);
+      });
+      cvContent.append(skSec);
+
+      cvDrawer.classList.remove('hidden');
+      syncOverlayInputBlock();
+    }
+
+    function drawMinimap(state: WorldHudState) {
+      const w = minimap.width;
+      const h = minimap.height;
+      const cx = w / 2;
+      const cy = h / 2;
+      const scale = (w * 0.44) / 100;
+
+      mmCtx.clearRect(0, 0, w, h);
+
+      // Concentric sonar rings
+      mmCtx.strokeStyle = 'rgba(125, 211, 252, 0.16)';
+      mmCtx.lineWidth = 2;
+      for (const r of [0.3, 0.62, 0.92]) {
+        mmCtx.beginPath();
+        mmCtx.arc(cx, cy, cx * r, 0, Math.PI * 2);
+        mmCtx.stroke();
+      }
+
+      // Rotating sonar sweep wedge
+      const sweep = (performance.now() * 0.0012) % (Math.PI * 2);
+      mmCtx.save();
+      mmCtx.beginPath();
+      mmCtx.moveTo(cx, cy);
+      mmCtx.arc(cx, cy, cx * 0.92, sweep, sweep + 0.45);
+      mmCtx.closePath();
+      mmCtx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+      mmCtx.fill();
+      mmCtx.restore();
+
+      // Compass ticks (U/T/S/B)
+      mmCtx.fillStyle = 'rgba(186, 230, 253, 0.68)';
+      mmCtx.font = '700 18px system-ui, sans-serif';
+      mmCtx.textAlign = 'center';
+      mmCtx.textBaseline = 'middle';
+      mmCtx.fillText('U', cx, 22);
+      mmCtx.fillText('S', cx, h - 20);
+      mmCtx.fillText('B', 20, cy);
+      mmCtx.fillText('T', w - 20, cy);
+
+      // Crosshairs
+      mmCtx.beginPath();
+      mmCtx.moveTo(cx, 32);
+      mmCtx.lineTo(cx, h - 32);
+      mmCtx.moveTo(32, cy);
+      mmCtx.lineTo(w - 32, cy);
+      mmCtx.stroke();
+
+      // Autopilot route dashed line
+      if (state.autopilotTarget) {
+        const goal = OCEAN_ZONES.find((z) => z.label === state.autopilotTarget);
+        if (goal) {
+          mmCtx.save();
+          mmCtx.setLineDash([6, 6]);
+          mmCtx.strokeStyle = goal.color;
+          mmCtx.lineWidth = 2.5;
+          mmCtx.beginPath();
+          mmCtx.moveTo(cx + state.playerX * scale, cy + state.playerZ * scale);
+          mmCtx.lineTo(cx + goal.x * scale, cy + goal.z * scale);
+          mmCtx.stroke();
+          mmCtx.restore();
+        }
+      }
+
+      // Lighthouse islet blob at (23, 2)
+      mmCtx.fillStyle = 'rgba(217, 179, 122, 0.55)';
+      mmCtx.beginPath();
+      mmCtx.arc(cx + 23 * scale, cy + 2 * scale, 10, 0, Math.PI * 2);
+      mmCtx.fill();
+
+      // Monument dots
+      if (world) {
+        const mons = world.getMonumentPositions();
+        for (const m of mons) {
+          mmCtx.fillStyle = 'rgba(186, 230, 253, 0.45)';
+          mmCtx.beginPath();
+          mmCtx.arc(cx + m.x * scale, cy + m.z * scale, 2.5, 0, Math.PI * 2);
+          mmCtx.fill();
+        }
+      }
+
+      // Zone blips
+      for (const z of OCEAN_ZONES) {
+        const zx = cx + z.x * scale;
+        const zy = cy + z.z * scale;
+        mmCtx.fillStyle = z.color;
+        mmCtx.beginPath();
+        mmCtx.arc(zx, zy, state.activeZone?.id === z.id ? 9 : 6.5, 0, Math.PI * 2);
+        mmCtx.fill();
+        mmCtx.strokeStyle = 'rgba(2, 16, 30, 0.9)';
+        mmCtx.lineWidth = 2;
+        mmCtx.stroke();
+      }
+
+      // Player fish directional triangle
+      const px = cx + state.playerX * scale;
+      const py = cy + state.playerZ * scale;
+      mmCtx.save();
+      mmCtx.translate(px, py);
+      mmCtx.rotate((state.headingDeg * Math.PI) / 180);
+      mmCtx.fillStyle = '#fb923c';
+      mmCtx.strokeStyle = '#ffffff';
+      mmCtx.lineWidth = 2.4;
+      mmCtx.beginPath();
+      mmCtx.moveTo(0, -11);
+      mmCtx.lineTo(8, 8);
+      mmCtx.lineTo(0, 4);
+      mmCtx.lineTo(-8, 8);
+      mmCtx.closePath();
+      mmCtx.fill();
+      mmCtx.stroke();
+      mmCtx.restore();
+    }
+
+    function handleMinimapClick(e: MouseEvent) {
+      const rect = minimap.getBoundingClientRect();
+      const nx = ((e.clientX - rect.left) / rect.width) * minimap.width;
+      const ny = ((e.clientY - rect.top) / rect.height) * minimap.height;
+      const cx = minimap.width / 2;
+      const cy = minimap.height / 2;
+      const scale = (minimap.width * 0.44) / 100;
+      const wx = (nx - cx) / scale;
+      const wz = (ny - cy) / scale;
+
+      let best: OceanZone | null = null;
+      let bestDist = 28;
+      for (const z of OCEAN_ZONES) {
+        const d = Math.hypot(wx - z.x, wz - z.z);
+        if (d < bestDist) {
+          bestDist = d;
+          best = z;
+        }
+      }
+      if (best) world?.swimToZone(best.id);
+    }
+
+    function updateHud(state: WorldHudState) {
+      document.getElementById('hud-depth')!.textContent = `${state.depth.toFixed(1)} m`;
+      document.getElementById('hud-pearls')!.textContent = `● ${state.pearlsCollected}/${state.pearlsTotal}`;
+      btnCamera.textContent = state.cameraMode === 'first' ? 'Kamera: POV Ikan' : 'Kamera: 3P';
+      btnAudio.textContent = state.muted ? 'Suara: Off' : 'Suara: On';
+      btnPreloaderAudio.textContent = state.muted ? 'Suara: Off' : 'Suara: On';
+
+      const zoneLabel = state.activeZone ? state.activeZone.label : 'Laut Lepas';
+      const zoneColor = state.activeZone ? state.activeZone.color : '#38bdf8';
+      document.getElementById('hud-zone-label')!.textContent = zoneLabel;
+      const dot = document.getElementById('hud-zone-dot')!;
+      dot.style.background = zoneColor;
+      dot.style.color = zoneColor;
+
+      // Update zone dock highlight
+      zoneDock.querySelectorAll<HTMLButtonElement>('.zone-chip').forEach((chip) => {
+        chip.classList.toggle('active', chip.dataset.zoneId === state.activeZone?.id);
+      });
+
+      if (state.phase === 'intro' || state.phase === 'waking') {
+        introHud.classList.remove('hidden');
+        zoneDock.classList.add('hidden');
+        exploreBottom.classList.add('hidden');
+        introBarFill.style.width = `${Math.round(state.introProgress * 100)}%`;
+        const cat = portfolio.profile.catName || 'Oyen';
+        if (state.introProgress < 0.35) {
+          introHeadline.textContent = 'Kamu seekor ikan yang terlempar di jembatan kayu dermaga...';
+          introDesc.textContent = `Scroll perlahan agar si ${cat} berjalan mendekat di jembatan kayu.`;
+        } else if (state.introProgress < 0.56) {
+          introHeadline.textContent = `Awas! Si ${cat} bersiap menyerudukmu!`;
+          introDesc.textContent = 'Teruskan scroll atau nikmati lompatannya ke lautan.';
+        } else if (state.introProgress < 0.82) {
+          introHeadline.textContent = 'Wuuush... BYUR!';
+          introDesc.textContent = 'Kamu tercebur ke perairan tropis yang jernih.';
+        } else {
+          introHeadline.textContent = 'Lambat laun kamu mulai sadar...';
+          introDesc.textContent = 'Sebentar lagi kamu bisa berenang bebas sebagai ikan!';
+        }
+      } else if (state.phase === 'explore') {
+        introHud.classList.add('hidden');
+        zoneDock.classList.remove('hidden');
+        exploreBottom.classList.remove('hidden');
+      }
+
+      if (state.nearbyPrompt && state.phase === 'explore') {
+        interactPrompt.textContent = state.nearbyPrompt;
+        interactPrompt.classList.remove('hidden');
+      } else {
+        interactPrompt.classList.add('hidden');
+      }
+
+      if (state.phase === 'explore') {
+        const isFirst = state.cameraMode === 'first';
+        fpvOverlay.classList.toggle('active', isFirst);
+        fpvOverlay.classList.toggle('swimming', isFirst && state.speed > 2.2);
+        fpvOverlay.classList.toggle('dashing', isFirst && state.speed > 10.5);
+        if (isFirst) {
+          const dur = Math.max(0.45, 1.85 - Math.min(1.25, state.speed * 0.085));
+          fpvOverlay.style.setProperty('--fpv-dur', `${dur.toFixed(2)}s`);
+        }
+      } else {
+        fpvOverlay.classList.remove('active', 'swimming', 'dashing');
+      }
+      boundaryWarning.classList.toggle('hidden', !(state.boundaryWarn && state.phase === 'explore'));
+      drawMinimap(state);
+    }
+
+    // Touch joystick binding
+    const joystickPad = document.getElementById('joystick-pad')!;
+    const joystickKnob = document.getElementById('joystick-knob')!;
+    let joyActive = false;
+    let joyX = 0;
+    let joyY = 0;
+    let joyRise = 0;
+    let joyDash = false;
+
+    const pushTouch = () => world?.setTouchInput(joyX, joyY, joyRise, joyDash);
+    const updateJoy = (clientX: number, clientY: number) => {
+      const rect = joystickPad.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const maxR = rect.width * 0.36;
+      const dx = clientX - cx;
+      const dy = clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      const clamped = Math.min(dist, maxR);
+      const ang = Math.atan2(dy, dx);
+      const kx = Math.cos(ang) * clamped;
+      const ky = Math.sin(ang) * clamped;
+      joystickKnob.style.transform = `translate(calc(-50% + ${kx}px), calc(-50% + ${ky}px))`;
+      joyX = kx / maxR;
+      joyY = -ky / maxR;
+      pushTouch();
+    };
+    joystickPad.addEventListener('pointerdown', (e) => {
+      joyActive = true;
+      joystickPad.setPointerCapture(e.pointerId);
+      updateJoy(e.clientX, e.clientY);
+    });
+    joystickPad.addEventListener('pointermove', (e) => {
+      if (joyActive) updateJoy(e.clientX, e.clientY);
+    });
+    const endJoy = () => {
+      joyActive = false;
+      joyX = 0;
+      joyY = 0;
+      joystickKnob.style.transform = 'translate(-50%, -50%)';
+      pushTouch();
+    };
+    joystickPad.addEventListener('pointerup', endJoy);
+    joystickPad.addEventListener('pointercancel', endJoy);
+
+    const bindHold = (id: string, onDown: () => void, onUp: () => void) => {
+      const el = document.getElementById(id)!;
+      el.addEventListener('pointerdown', onDown);
+      el.addEventListener('pointerup', onUp);
+      el.addEventListener('pointerleave', onUp);
+      el.addEventListener('pointercancel', onUp);
+    };
+    bindHold('touch-up', () => { joyRise = 1; pushTouch(); }, () => { joyRise = 0; pushTouch(); });
+    bindHold('touch-down', () => { joyRise = -1; pushTouch(); }, () => { joyRise = 0; pushTouch(); });
+    bindHold('touch-dash', () => { joyDash = true; pushTouch(); }, () => { joyDash = false; pushTouch(); });
+
+    // Lock body scrolling & hide HUD ghosting behind preloader portal
+    document.body.classList.add('preloading');
+    document.body.style.overflow = 'hidden';
+    syncProfileLabels();
+    buildZoneDock();
+
+    // Boot Three.js Ocean World
+    world = new OceanWorld(canvasContainer, introSpacer, portfolio, {
+      onProgress(pct, status) {
+        const clamped = Math.max(0, Math.min(100, pct));
+        const offset = RING_CIRCUMFERENCE * (1 - clamped / 100);
+        portalRingFill.style.strokeDashoffset = offset.toFixed(2);
+        progressPct.textContent = `${Math.round(clamped)}%`;
+        progressStatus.textContent = status;
+        if (clamped >= 100) {
+          preloader.classList.add('portal-ready');
+          btnStart.disabled = false;
+          btnStart.textContent = 'Mulai Petualangan →';
+        }
+      },
+      onHudUpdate: updateHud,
+      onOpenMonument: openMonumentModal,
+      onCue: showCue,
+      onWakeBlur(blurPx, darkOverlay, bubbleVeil) {
+        canvasContainer.style.filter = blurPx > 0.2 ? `blur(${blurPx.toFixed(1)}px)` : 'none';
+        wakeOverlay.style.opacity = String(Math.min(1, darkOverlay + bubbleVeil * 0.35));
+      },
+      onIntroComplete() {
+        document.body.style.overflow = 'hidden';
+      },
+    });
+
+    void world.init().catch((err) => {
+      console.error('OceanWorld init error:', err);
+      progressStatus.textContent = 'WebGL tidak tersedia — gunakan Ringkasan 2D di bawah.';
+      btnStart.disabled = true;
+    });
+
+    // Event wiring
+    btnStart.addEventListener('click', () => {
+      preloader.classList.add('fade-out');
+      document.body.classList.remove('preloading');
+      document.body.style.overflow = 'auto';
+      world?.startFromPreloader();
+    });
+    btnPreloaderAudio.addEventListener('click', () => world?.toggleMute());
+    btnPreloaderCv.addEventListener('click', openCvDrawer);
+    btnIntroAuto.addEventListener('click', () => world?.playIntroAuto());
+    btnIntroSkip.addEventListener('click', () => {
+      world?.skipIntro();
+      document.body.style.overflow = 'hidden';
+    });
+    btnCamera.addEventListener('click', () => world?.toggleCameraMode());
+    btnAudio.addEventListener('click', () => world?.toggleMute());
+    btnQuality.addEventListener('click', () => {
+      const idx = qualities.indexOf(portfolio.settings.quality);
+      const next = qualities[(idx + 1) % qualities.length];
+      portfolio.settings.quality = next;
+      btnQuality.textContent = `Grafis: ${qualityLabels[next]}`;
+      world?.setQuality(next);
+      showCue(`Kualitas grafis diubah ke ${qualityLabels[next]}`, '#2dd4bf');
+    });
+    btnCv.addEventListener('click', openCvDrawer);
+    btnReplay.addEventListener('click', () => {
+      document.body.style.overflow = 'auto';
+      world?.replayIntro();
+    });
+    interactPrompt.addEventListener('click', () => world?.interactNearest());
+    minimap.addEventListener('click', handleMinimapClick);
+    modalClose.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeModal();
+    });
+    cvClose.addEventListener('click', closeCvDrawer);
+    cvDrawer.addEventListener('click', (e) => {
+      if (e.target === cvDrawer) closeCvDrawer();
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeModal();
+        closeCvDrawer();
+      }
+    });
+
+    // Live cross-tab sync when editing in /admin!
+    window.addEventListener('storage', (e) => {
+      if (e.key === 'ocean_portfolio_data_v1') {
+        portfolio = loadPortfolioData();
+        syncProfileLabels();
+        world?.updatePortfolioData(portfolio);
+        showCue('Konten portofolio diperbarui dari Admin!', '#4ade80');
+      }
+    });
+
+    window.addEventListener('beforeunload', () => {
+      world?.dispose();
+    });
+  </script>
+</BaseLayout>

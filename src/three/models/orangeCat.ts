@@ -1,0 +1,255 @@
+import * as THREE from 'three';
+import type { ProceduralTexturePack } from '../textures';
+
+export type CatAnimState = 'stalk' | 'crouch' | 'lunge' | 'watch';
+
+export interface OrangeCatController {
+  root: THREE.Group;
+  update: (time: number, state: CatAnimState, phase: number) => void;
+  dispose: () => void;
+}
+
+/**
+ * Charming stylized Kucing Oren (Orange Tabby Cat) facing local -Z.
+ */
+export function createOrangeCat(textures: ProceduralTexturePack): OrangeCatController {
+  const root = new THREE.Group();
+  root.name = 'OrangeCatOyen';
+
+  const bodyPivot = new THREE.Group();
+  root.add(bodyPivot);
+
+  const furMat = new THREE.MeshStandardMaterial({
+    map: textures.catFur,
+    roughness: 0.78,
+    metalness: 0.02,
+  });
+  const creamMat = new THREE.MeshStandardMaterial({ color: '#fff7ed', roughness: 0.85 });
+  const pinkMat = new THREE.MeshStandardMaterial({ color: '#fb7185', roughness: 0.55 });
+  const collarMat = new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.4 });
+  const bellMat = new THREE.MeshStandardMaterial({ color: '#fbbf24', metalness: 0.75, roughness: 0.25 });
+  const eyeMat = new THREE.MeshStandardMaterial({ color: '#84cc16', emissive: '#365314', emissiveIntensity: 0.18, roughness: 0.1 });
+  const pupilMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.08 });
+  const whiskerMat = new THREE.MeshBasicMaterial({ color: '#f8fafc' });
+
+  // Torso
+  const torsoGeo = new THREE.CapsuleGeometry(0.32, 0.72, 10, 16);
+  torsoGeo.rotateX(Math.PI / 2);
+  const torso = new THREE.Mesh(torsoGeo, furMat);
+  torso.position.set(0, 0.58, 0);
+  torso.castShadow = true;
+  torso.receiveShadow = true;
+  bodyPivot.add(torso);
+
+  // Cream chest bib
+  const chest = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 12), creamMat);
+  chest.position.set(0, 0.56, -0.4);
+  chest.scale.set(0.95, 1.05, 0.75);
+  bodyPivot.add(chest);
+
+  // Red collar + golden bell
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.255, 0.036, 8, 22), collarMat);
+  collar.position.set(0, 0.72, -0.46);
+  collar.rotation.x = Math.PI * 0.42;
+  bodyPivot.add(collar);
+
+  const bell = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 10), bellMat);
+  bell.position.set(0, 0.62, -0.68);
+  bodyPivot.add(bell);
+
+  // Head group
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0, 0.92, -0.58);
+  bodyPivot.add(headGroup);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 18, 16), furMat);
+  head.scale.set(1.08, 0.95, 1.0);
+  head.castShadow = true;
+  headGroup.add(head);
+
+  // Cute softly puffed muzzle cheeks (warm cream, proportioned to face)
+  for (const side of [-1, 1]) {
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.088, 12, 10), creamMat);
+    cheek.scale.set(1.05, 0.86, 0.82);
+    cheek.position.set(side * 0.072, -0.075, -0.245);
+    headGroup.add(cheek);
+  }
+
+  // Little pink nose
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.06, 4), pinkMat);
+  nose.rotation.x = -Math.PI / 2;
+  nose.rotation.z = Math.PI / 4;
+  nose.position.set(0, -0.02, -0.3);
+  headGroup.add(nose);
+
+  // Expressive green-amber cat eyes
+  for (const side of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 10), eyeMat);
+    eye.position.set(side * 0.125, 0.06, -0.245);
+    headGroup.add(eye);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 8), pupilMat);
+    pupil.scale.set(0.65, 1.15, 0.6);
+    pupil.position.set(side * 0.125, 0.06, -0.298);
+    headGroup.add(pupil);
+  }
+
+  // Perked triangular tabby ears with pink interior
+  const earGeo = new THREE.ConeGeometry(0.12, 0.24, 4);
+  const innerEarGeo = new THREE.ConeGeometry(0.065, 0.14, 4);
+  for (const side of [-1, 1]) {
+    const ear = new THREE.Mesh(earGeo, furMat);
+    ear.position.set(side * 0.19, 0.26, -0.04);
+    ear.rotation.z = -side * 0.26;
+    ear.rotation.y = side * 0.3;
+    ear.castShadow = true;
+    headGroup.add(ear);
+
+    const inner = new THREE.Mesh(innerEarGeo, pinkMat);
+    inner.position.set(side * 0.185, 0.245, -0.078);
+    inner.rotation.z = -side * 0.26;
+    inner.rotation.y = side * 0.3;
+    headGroup.add(inner);
+  }
+
+  // Whiskers
+  const whiskerGeo = new THREE.CylinderGeometry(0.006, 0.003, 0.24, 4);
+  whiskerGeo.rotateZ(Math.PI / 2);
+  for (const side of [-1, 1]) {
+    for (let i = -1; i <= 1; i++) {
+      const w = new THREE.Mesh(whiskerGeo, whiskerMat);
+      w.position.set(side * 0.22, -0.055 + i * 0.032, -0.25);
+      w.rotation.z = side * i * 0.18;
+      w.rotation.y = -side * 0.2;
+      headGroup.add(w);
+    }
+  }
+
+  // Articulated 4 legs with white sock paws
+  const legPivots: THREE.Group[] = [];
+  const legPositions: [number, number, number][] = [
+    [-0.17, 0.42, -0.34], // FL
+    [0.17, 0.42, -0.34],  // FR
+    [-0.17, 0.42, 0.34],  // BL
+    [0.17, 0.42, 0.34],   // BR
+  ];
+  const legGeo = new THREE.CylinderGeometry(0.088, 0.072, 0.38, 10);
+  const pawGeo = new THREE.SphereGeometry(0.09, 10, 8);
+  pawGeo.scale(1, 0.72, 1.25);
+
+  for (const [lx, ly, lz] of legPositions) {
+    const pivot = new THREE.Group();
+    pivot.position.set(lx, ly, lz);
+    const leg = new THREE.Mesh(legGeo, furMat);
+    leg.position.set(0, -0.19, 0);
+    leg.castShadow = true;
+    pivot.add(leg);
+    const paw = new THREE.Mesh(pawGeo, creamMat);
+    paw.position.set(0, -0.38, -0.025);
+    pivot.add(paw);
+    bodyPivot.add(pivot);
+    legPivots.push(pivot);
+  }
+
+  // Articulated 3-segment curved swishing tail
+  const tailBase = new THREE.Group();
+  tailBase.position.set(0, 0.68, 0.48);
+  bodyPivot.add(tailBase);
+  const tailSeg1 = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.28, 6, 10), furMat);
+  tailSeg1.position.set(0, 0.14, 0.12);
+  tailSeg1.rotation.x = 0.68;
+  tailBase.add(tailSeg1);
+
+  const tailMid = new THREE.Group();
+  tailMid.position.set(0, 0.26, 0.26);
+  tailBase.add(tailMid);
+  const tailSeg2 = new THREE.Mesh(new THREE.CapsuleGeometry(0.058, 0.26, 6, 10), furMat);
+  tailSeg2.position.set(0, 0.14, 0.04);
+  tailSeg2.rotation.x = 0.25;
+  tailMid.add(tailSeg2);
+
+  const tailTip = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), creamMat);
+  tailTip.position.set(0, 0.3, 0.07);
+  tailMid.add(tailTip);
+
+  return {
+    root,
+    update(time, state, phase) {
+      if (state === 'stalk') {
+        // Playful curious trot approaching the fish
+        const walk = time * 8.5;
+        bodyPivot.position.y = Math.abs(Math.sin(walk)) * 0.04;
+        bodyPivot.rotation.x = Math.sin(walk) * 0.03;
+        headGroup.position.set(0, 0.92, -0.58);
+        headGroup.rotation.x = 0.12 + Math.sin(time * 3) * 0.04;
+        headGroup.rotation.z = Math.sin(time * 2.2) * 0.05;
+        legPivots[0].rotation.x = Math.sin(walk) * 0.42;
+        legPivots[1].rotation.x = -Math.sin(walk) * 0.42;
+        legPivots[2].rotation.x = -Math.sin(walk) * 0.42;
+        legPivots[3].rotation.x = Math.sin(walk) * 0.42;
+        tailBase.rotation.z = Math.sin(time * 4.2) * 0.32;
+        tailMid.rotation.z = Math.sin(time * 4.2 - 0.8) * 0.42;
+        tailBase.rotation.x = 0.2;
+      } else if (state === 'crouch') {
+        // Classic cat butt-wiggle before pouncing/headbutting!
+        const t = THREE.MathUtils.clamp(phase, 0, 1);
+        bodyPivot.position.y = -0.14 * t;
+        bodyPivot.rotation.x = 0.08 * t;
+        bodyPivot.rotation.z = Math.sin(time * 20) * 0.07 * t;
+        headGroup.position.set(0, 0.82 - 0.1 * t, -0.62);
+        headGroup.rotation.x = 0.26 * t;
+        legPivots[0].rotation.x = -0.45 * t;
+        legPivots[1].rotation.x = -0.45 * t;
+        legPivots[2].rotation.x = 0.38 * t;
+        legPivots[3].rotation.x = 0.38 * t;
+        tailBase.rotation.z = Math.sin(time * 12) * 0.55;
+        tailMid.rotation.z = Math.sin(time * 12 - 0.6) * 0.65;
+        tailBase.rotation.x = -0.2;
+      } else if (state === 'lunge') {
+        // Playful paw-tap swipe bumping the fish off the pier (head tucked up cleanly, zero clip!)
+        const lungeAmt = Math.sin(THREE.MathUtils.clamp(phase, 0, 1) * Math.PI);
+        bodyPivot.position.y = lungeAmt * 0.14;
+        bodyPivot.rotation.x = 0.08 * lungeAmt;
+        headGroup.position.set(0, 0.96 + lungeAmt * 0.06, -0.56 - lungeAmt * 0.08);
+        headGroup.rotation.x = 0.28 * lungeAmt;
+        headGroup.rotation.z = -0.08 * lungeAmt;
+        legPivots[0].rotation.x = -1.28 * lungeAmt; // extended playful paw swipe!
+        legPivots[1].rotation.x = -0.25 * lungeAmt;
+        legPivots[2].rotation.x = 0.48 * lungeAmt;
+        legPivots[3].rotation.x = 0.48 * lungeAmt;
+        tailBase.rotation.z = Math.sin(time * 10) * 0.45;
+        tailMid.rotation.z = Math.sin(time * 10 - 0.6) * 0.5;
+        tailBase.rotation.x = 0.35;
+      } else {
+        // Sitting at pier edge looking down curiously at the splash
+        bodyPivot.position.y = -0.06;
+        bodyPivot.rotation.x = -0.18;
+        bodyPivot.rotation.z = 0;
+        headGroup.position.set(0, 0.92, -0.58);
+        headGroup.rotation.x = 0.56 + Math.sin(time * 1.8) * 0.05;
+        headGroup.rotation.z = Math.sin(time * 1.1) * 0.12;
+        legPivots[0].rotation.x = 0.18;
+        legPivots[1].rotation.x = 0.18;
+        legPivots[2].rotation.x = -0.75;
+        legPivots[3].rotation.x = -0.75;
+        tailBase.rotation.z = Math.sin(time * 2.2) * 0.25;
+        tailMid.rotation.z = Math.sin(time * 2.2 - 0.7) * 0.35;
+        tailBase.rotation.x = -0.35;
+      }
+    },
+    dispose() {
+      const geos = new Set<THREE.BufferGeometry>();
+      root.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) geos.add(obj.geometry);
+      });
+      geos.forEach((g) => g.dispose());
+      furMat.dispose();
+      creamMat.dispose();
+      pinkMat.dispose();
+      collarMat.dispose();
+      bellMat.dispose();
+      eyeMat.dispose();
+      pupilMat.dispose();
+      whiskerMat.dispose();
+    },
+  };
+}

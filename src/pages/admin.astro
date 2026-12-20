@@ -1,0 +1,900 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="Admin Studio — Kelola Portofolio Lautan 3D"
+  description="Tambah, ubah, dan kelola proyek, pengalaman, pendidikan, prestasi, keahlian, profil, dan media sosial yang langsung tampil di dunia lautan 3D."
+>
+  <div class="admin-shell">
+    <div class="admin-container">
+      <!-- Login Gate -->
+      <div id="auth-gate" class="glass-strong admin-panel" style="max-width:460px;margin:10vh auto;text-align:center;">
+        <h1 style="margin:0 0 0.45rem;font-family:var(--font-display);font-size:1.65rem;">Ocean Admin Studio</h1>
+        <p style="margin:0 0 1.2rem;color:var(--text-muted);font-size:0.88rem;line-height:1.5;">
+          Masukkan kode akses untuk mengelola konten portofolio 3D.
+        </p>
+        <div class="notice-banner notice-warn" style="text-align:left;">
+          Catatan jujur: kode default <strong>laut2026</strong> adalah pengunci sisi-klien (demo untuk hosting statis). Perubahan otomatis disimpan ke <code>localStorage</code> browser, dan saat <code>npm run dev</code> Anda juga bisa menulis langsung ke <code>src/data/portfolio.json</code>.
+        </div>
+        <form id="login-form">
+          <div class="field" style="text-align:left;">
+            <label for="passcode-input">Kode Akses</label>
+            <input id="passcode-input" type="password" placeholder="Masukkan kode (default: laut2026)" required />
+          </div>
+          <p id="login-error" style="color:var(--danger);font-size:0.82rem;margin:0.2rem 0 0.8rem;" class="hidden"></p>
+          <div style="display:flex;gap:0.6rem;justify-content:center;flex-wrap:wrap;">
+            <button type="submit" class="btn btn-primary">Masuk Dashboard</button>
+            <a href="/" class="btn">Kembali ke Lautan 3D</a>
+          </div>
+        </form>
+      </div>
+
+      <!-- Main Admin Dashboard -->
+      <div id="admin-app" class="hidden">
+        <header class="admin-header glass-strong">
+          <div>
+            <h1 style="margin:0;font-family:var(--font-display);font-size:1.35rem;">Ocean Admin Studio</h1>
+            <p id="save-status" style="margin:0.2rem 0 0;font-size:0.78rem;color:var(--text-soft);">
+              Siap mengelola data portofolio.
+            </p>
+          </div>
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+            <button id="btn-save-disk" class="btn btn-orange btn-sm hidden">Simpan ke Disk (Dev)</button>
+            <button id="btn-export" class="btn btn-sm">Ekspor JSON</button>
+            <a href="/" class="btn btn-primary btn-sm">Lihat di Dunia 3D &rarr;</a>
+            <button id="btn-logout" class="btn btn-sm">Kunci</button>
+          </div>
+        </header>
+
+        <div id="mode-banner" class="notice-banner">
+          Setiap perubahan otomatis tersimpan ke browser (<code>localStorage</code>) dan langsung membangun ulang monumen 3D saat Anda kembali ke halaman utama!
+        </div>
+
+        <nav class="admin-tabs" id="admin-tabs" role="tablist">
+          <button class="admin-tab active" data-tab="profile">Profil</button>
+          <button class="admin-tab" data-tab="projects">Proyek</button>
+          <button class="admin-tab" data-tab="experiences">Pengalaman</button>
+          <button class="admin-tab" data-tab="education">Pendidikan</button>
+          <button class="admin-tab" data-tab="achievements">Prestasi</button>
+          <button class="admin-tab" data-tab="skills">Keahlian</button>
+          <button class="admin-tab" data-tab="socials">Sosial Media</button>
+          <button class="admin-tab" data-tab="settings">Data &amp; Pengaturan</button>
+        </nav>
+
+        <main class="admin-panel glass-strong" id="admin-panel"></main>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    import {
+      downloadPortfolioJson,
+      isDevSaveAvailable,
+      loadPortfolioData,
+      makeId,
+      resetPortfolioData,
+      sanitizeUrl,
+      savePortfolioData,
+      savePortfolioToDiskDev,
+      validatePortfolioData,
+    } from '../lib/portfolioStore';
+    import type {
+      AchievementItem,
+      EducationItem,
+      ExperienceItem,
+      FishPalette,
+      PortfolioData,
+      ProjectItem,
+      SkillItem,
+      SocialItem,
+      SocialPlatform,
+    } from '../lib/types';
+
+    const AUTH_SESSION_KEY = 'ocean_admin_unlocked_v1';
+
+    let data: PortfolioData = loadPortfolioData();
+    let currentTab = 'profile';
+    let devSaveReady = false;
+
+    const authGate = document.getElementById('auth-gate')!;
+    const adminApp = document.getElementById('admin-app')!;
+    const loginForm = document.getElementById('login-form') as HTMLFormElement;
+    const passcodeInput = document.getElementById('passcode-input') as HTMLInputElement;
+    const loginError = document.getElementById('login-error')!;
+    const panel = document.getElementById('admin-panel')!;
+    const saveStatus = document.getElementById('save-status')!;
+    const btnSaveDisk = document.getElementById('btn-save-disk')!;
+    const modeBanner = document.getElementById('mode-banner')!;
+
+    function el<K extends keyof HTMLElementTagNameMap>(
+      tag: K,
+      className?: string,
+      text?: string
+    ): HTMLElementTagNameMap[K] {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (typeof text === 'string') node.textContent = text;
+      return node;
+    }
+
+    function fieldInput(label: string, value: string, type = 'text', placeholder = ''): [HTMLDivElement, HTMLInputElement] {
+      const wrap = el('div', 'field');
+      const lbl = el('label', '', label);
+      const inp = document.createElement('input');
+      inp.type = type;
+      inp.value = value;
+      if (placeholder) inp.placeholder = placeholder;
+      wrap.append(lbl, inp);
+      return [wrap, inp];
+    }
+
+    function fieldTextarea(label: string, value: string, rows = 3, placeholder = ''): [HTMLDivElement, HTMLTextAreaElement] {
+      const wrap = el('div', 'field');
+      const lbl = el('label', '', label);
+      const ta = document.createElement('textarea');
+      ta.rows = rows;
+      ta.value = value;
+      if (placeholder) ta.placeholder = placeholder;
+      wrap.append(lbl, ta);
+      return [wrap, ta];
+    }
+
+    function fieldSelect<T extends string>(
+      label: string,
+      value: T,
+      options: { value: T; label: string }[]
+    ): [HTMLDivElement, HTMLSelectElement] {
+      const wrap = el('div', 'field');
+      const lbl = el('label', '', label);
+      const sel = document.createElement('select');
+      options.forEach((opt) => {
+        const o = document.createElement('option');
+        o.value = opt.value;
+        o.textContent = opt.label;
+        if (opt.value === value) o.selected = true;
+        sel.append(o);
+      });
+      wrap.append(lbl, sel);
+      return [wrap, sel];
+    }
+
+    function persist(message = 'Perubahan tersimpan ke browser!') {
+      try {
+        savePortfolioData(data);
+        const now = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        saveStatus.textContent = `${message} (${now})`;
+        saveStatus.style.color = '#4ade80';
+      } catch (err) {
+        showFormError(err instanceof Error ? `Gagal menyimpan: ${err.message}` : 'Gagal menyimpan ke localStorage browser.');
+      }
+    }
+
+    function validateOptionalUrl(raw: string, label: string, input: HTMLInputElement): boolean {
+      const trimmed = raw.trim();
+      if (!trimmed) return true;
+      if (!sanitizeUrl(trimmed)) {
+        showFormError(`${label} tidak valid! Gunakan URL diawali https://, http://, atau mailto:.`);
+        input.focus();
+        return false;
+      }
+      return true;
+    }
+
+    function showFormError(msg: string) {
+      saveStatus.textContent = msg;
+      saveStatus.style.color = '#fb7185';
+    }
+
+    function moveItem<T>(arr: T[], idx: number, dir: -1 | 1) {
+      const target = idx + dir;
+      if (target < 0 || target >= arr.length) return;
+      [arr[idx], arr[target]] = [arr[target], arr[idx]];
+      persist('Urutan diperbarui!');
+      renderTab();
+    }
+
+    // ── Tab Renderers ──
+    function renderProfile() {
+      panel.replaceChildren();
+      panel.append(el('h2', '', 'Profil, Karakter Ikan & Kucing'));
+      const grid = el('div', 'field-grid');
+      const [fName, iName] = fieldInput('Nama Lengkap', data.profile.name);
+      const [fNick, iNick] = fieldInput('Nama Panggilan (di Monumen 3D)', data.profile.nickname);
+      const [fRole, iRole] = fieldInput('Peran / Profesi', data.profile.role);
+      const [fLoc, iLoc] = fieldInput('Lokasi', data.profile.location);
+      const [fEmail, iEmail] = fieldInput('Email Utama', data.profile.email, 'email');
+      const [fAvail, iAvail] = fieldInput('Status Ketersediaan', data.profile.availability);
+      const [fInit, iInit] = fieldInput('Inisial Avatar (maks 3 huruf)', data.profile.avatarInitials);
+      const [fCat, iCat] = fieldInput('Nama Kucing Oranye', data.profile.catName);
+      const [fPalette, iPalette] = fieldSelect<FishPalette>('Warna Ikan Hero 3D', data.profile.fishPalette, [
+        { value: 'orange', label: 'Oranye Clownfish (Default)' },
+        { value: 'coral', label: 'Coral Pink' },
+        { value: 'gold', label: 'Emas Koi' },
+        { value: 'cyan', label: 'Cyan Laut' },
+      ]);
+      grid.append(fName, fNick, fRole, fLoc, fEmail, fAvail, fInit, fCat, fPalette);
+      const [fTag, iTag] = fieldInput('Tagline Singkat', data.profile.tagline);
+      const [fBio, iBio] = fieldTextarea('Bio Lengkap', data.profile.bio, 4);
+
+      const saveBtn = el('button', 'btn btn-primary', 'Simpan Profil');
+      saveBtn.addEventListener('click', () => {
+        data.profile = {
+          name: iName.value.trim() || data.profile.name,
+          nickname: iNick.value.trim() || iName.value.trim(),
+          role: iRole.value.trim(),
+          location: iLoc.value.trim(),
+          email: iEmail.value.trim(),
+          availability: iAvail.value.trim(),
+          avatarInitials: iInit.value.trim().slice(0, 3).toUpperCase() || 'AS',
+          catName: iCat.value.trim() || 'Oyen',
+          fishPalette: iPalette.value as FishPalette,
+          tagline: iTag.value.trim(),
+          bio: iBio.value.trim(),
+        };
+        persist('Profil berhasil diperbarui!');
+      });
+      panel.append(grid, fTag, fBio, saveBtn);
+    }
+
+    function renderProjects(editingId?: string) {
+      panel.replaceChildren();
+      panel.append(el('h2', '', `Kelola Proyek (${data.projects.length})`));
+      const editing = editingId ? data.projects.find((p) => p.id === editingId) : undefined;
+
+      const formBox = el('div', 'cv-card');
+      formBox.style.marginBottom = '1.2rem';
+      formBox.append(el('h4', '', editing ? `Edit Proyek: ${editing.title}` : 'Tambah Proyek Baru'));
+
+      const g = el('div', 'field-grid');
+      const [fTitle, iTitle] = fieldInput('Judul Proyek', editing?.title ?? '');
+      const [fCat, iCat] = fieldInput('Kategori', editing?.category ?? 'WebGL & 3D');
+      const [fYear, iYear] = fieldInput('Tahun', editing?.year ?? String(new Date().getFullYear()));
+      const [fColor, iColor] = fieldInput('Warna Monumen 3D', editing?.color ?? '#38bdf8', 'color');
+      const [fLive, iLive] = fieldInput('Link Live Demo (https://...)', editing?.liveUrl ?? '', 'url');
+      const [fRepo, iRepo] = fieldInput('Link GitHub (https://...)', editing?.repoUrl ?? '', 'url');
+      g.append(fTitle, fCat, fYear, fColor, fLive, fRepo);
+
+      const [fTech, iTech] = fieldInput('Tech Stack (pisahkan dengan koma)', editing ? editing.tech.join(', ') : '', 'text', 'Three.js, GSAP, Astro');
+      const [fSum, iSum] = fieldInput('Ringkasan Singkat', editing?.summary ?? '');
+      const [fDesc, iDesc] = fieldTextarea('Deskripsi Lengkap', editing?.description ?? '', 3);
+
+      const featWrap = el('label');
+      featWrap.style.cssText = 'display:flex;align-items:center;gap:0.45rem;margin:0.4rem 0 0.85rem;font-size:0.84rem;cursor:pointer;';
+      const iFeat = document.createElement('input');
+      iFeat.type = 'checkbox';
+      iFeat.checked = editing?.featured ?? true;
+      featWrap.append(iFeat, document.createTextNode('Tandai sebagai Proyek Unggulan'));
+
+      const btnRow = el('div', 'social-row');
+      const saveBtn = el('button', 'btn btn-primary btn-sm', editing ? 'Simpan Perubahan' : 'Tambah Proyek');
+      saveBtn.addEventListener('click', () => {
+        if (!iTitle.value.trim()) {
+          showFormError('Judul proyek wajib diisi!');
+          iTitle.focus();
+          return;
+        }
+        if (!validateOptionalUrl(iLive.value, 'Link Live Demo', iLive)) return;
+        if (!validateOptionalUrl(iRepo.value, 'Link GitHub', iRepo)) return;
+        const item: ProjectItem = {
+          id: editing?.id ?? makeId('proj'),
+          title: iTitle.value.trim(),
+          category: iCat.value.trim() || 'Web App',
+          year: iYear.value.trim() || String(new Date().getFullYear()),
+          color: iColor.value || '#38bdf8',
+          liveUrl: iLive.value.trim(),
+          repoUrl: iRepo.value.trim(),
+          tech: iTech.value.split(',').map((s) => s.trim()).filter(Boolean),
+          summary: iSum.value.trim(),
+          description: iDesc.value.trim() || iSum.value.trim(),
+          featured: iFeat.checked,
+        };
+        if (editing) {
+          const idx = data.projects.findIndex((x) => x.id === editing.id);
+          if (idx !== -1) data.projects[idx] = item;
+        } else {
+          data.projects.push(item);
+        }
+        persist(editing ? 'Proyek diperbarui!' : 'Proyek baru ditambahkan ke Taman Proyek 3D!');
+        renderProjects();
+      });
+      btnRow.append(saveBtn);
+      if (editing) {
+        const cancel = el('button', 'btn btn-sm', 'Batal Edit');
+        cancel.addEventListener('click', () => renderProjects());
+        btnRow.append(cancel);
+      }
+
+      formBox.append(g, fTech, fSum, fDesc, featWrap, btnRow);
+      panel.append(formBox);
+
+      const list = el('div', 'admin-list');
+      data.projects.forEach((p, idx) => {
+        const row = el('div', 'admin-item');
+        const info = el('div', 'admin-item-info');
+        info.append(el('h4', '', `${p.title} (${p.year})`), el('p', '', `${p.category} • ${p.tech.join(', ')}`));
+        const act = el('div', 'admin-item-actions');
+        const up = el('button', 'btn btn-sm', '↑');
+        up.disabled = idx === 0;
+        const dn = el('button', 'btn btn-sm', '↓');
+        dn.disabled = idx === data.projects.length - 1;
+        const ed = el('button', 'btn btn-sm', 'Edit');
+        const del = el('button', 'btn btn-danger btn-sm', 'Hapus');
+        up.addEventListener('click', () => moveItem(data.projects, idx, -1));
+        dn.addEventListener('click', () => moveItem(data.projects, idx, 1));
+        ed.addEventListener('click', () => renderProjects(p.id));
+        del.addEventListener('click', () => {
+          data.projects.splice(idx, 1);
+          persist('Proyek dihapus!');
+          renderProjects();
+        });
+        act.append(up, dn, ed, del);
+        row.append(info, act);
+        list.append(row);
+      });
+      panel.append(list);
+    }
+
+    function renderExperiences(editingId?: string) {
+      panel.replaceChildren();
+      panel.append(el('h2', '', `Kelola Pengalaman (${data.experiences.length})`));
+      const editing = editingId ? data.experiences.find((x) => x.id === editingId) : undefined;
+      const box = el('div', 'cv-card');
+      box.style.marginBottom = '1.2rem';
+      box.append(el('h4', '', editing ? `Edit Pengalaman: ${editing.role}` : 'Tambah Pengalaman Baru'));
+      const g = el('div', 'field-grid');
+      const [fRole, iRole] = fieldInput('Posisi / Peran', editing?.role ?? '');
+      const [fOrg, iOrg] = fieldInput('Perusahaan / Organisasi', editing?.organization ?? '');
+      const [fLoc, iLoc] = fieldInput('Lokasi', editing?.location ?? '');
+      const [fPer, iPer] = fieldInput('Periode', editing?.period ?? '', 'text', '2024 – Sekarang');
+      g.append(fRole, fOrg, fLoc, fPer);
+      const [fDesc, iDesc] = fieldTextarea('Deskripsi', editing?.description ?? '', 2);
+      const [fHigh, iHigh] = fieldTextarea('Poin Pencapaian (1 baris per poin)', editing ? editing.highlights.join('\n') : '', 3);
+
+      const btnRow = el('div', 'social-row');
+      const saveBtn = el('button', 'btn btn-primary btn-sm', editing ? 'Simpan Perubahan' : 'Tambah Pengalaman');
+      saveBtn.addEventListener('click', () => {
+        if (!iRole.value.trim()) {
+          showFormError('Posisi / peran pengalaman wajib diisi!');
+          iRole.focus();
+          return;
+        }
+        const item: ExperienceItem = {
+          id: editing?.id ?? makeId('exp'),
+          role: iRole.value.trim(),
+          organization: iOrg.value.trim(),
+          location: iLoc.value.trim(),
+          period: iPer.value.trim(),
+          description: iDesc.value.trim(),
+          highlights: iHigh.value.split('\n').map((s) => s.trim()).filter(Boolean),
+        };
+        if (editing) {
+          const idx = data.experiences.findIndex((x) => x.id === editing.id);
+          if (idx !== -1) data.experiences[idx] = item;
+        } else {
+          data.experiences.push(item);
+        }
+        persist('Pengalaman disimpan!');
+        renderExperiences();
+      });
+      btnRow.append(saveBtn);
+      if (editing) {
+        const cancel = el('button', 'btn btn-sm', 'Batal Edit');
+        cancel.addEventListener('click', () => renderExperiences());
+        btnRow.append(cancel);
+      }
+      box.append(g, fDesc, fHigh, btnRow);
+      panel.append(box);
+
+      const list = el('div', 'admin-list');
+      data.experiences.forEach((ex, idx) => {
+        const row = el('div', 'admin-item');
+        const info = el('div', 'admin-item-info');
+        info.append(el('h4', '', ex.role), el('p', '', `${ex.organization} • ${ex.period}`));
+        const act = el('div', 'admin-item-actions');
+        const up = el('button', 'btn btn-sm', '↑');
+        up.disabled = idx === 0;
+        const dn = el('button', 'btn btn-sm', '↓');
+        dn.disabled = idx === data.experiences.length - 1;
+        const ed = el('button', 'btn btn-sm', 'Edit');
+        const del = el('button', 'btn btn-danger btn-sm', 'Hapus');
+        up.addEventListener('click', () => moveItem(data.experiences, idx, -1));
+        dn.addEventListener('click', () => moveItem(data.experiences, idx, 1));
+        ed.addEventListener('click', () => renderExperiences(ex.id));
+        del.addEventListener('click', () => {
+          data.experiences.splice(idx, 1);
+          persist('Pengalaman dihapus!');
+          renderExperiences();
+        });
+        act.append(up, dn, ed, del);
+        row.append(info, act);
+        list.append(row);
+      });
+      panel.append(list);
+    }
+
+    function renderEducation(editingId?: string) {
+      panel.replaceChildren();
+      panel.append(el('h2', '', `Kelola Pendidikan (${data.education.length})`));
+      const editing = editingId ? data.education.find((x) => x.id === editingId) : undefined;
+      const box = el('div', 'cv-card');
+      box.style.marginBottom = '1.2rem';
+      box.append(el('h4', '', editing ? `Edit Pendidikan: ${editing.institution}` : 'Tambah Pendidikan Baru'));
+      const g = el('div', 'field-grid');
+      const [fInst, iInst] = fieldInput('Institusi / Kampus', editing?.institution ?? '');
+      const [fDeg, iDeg] = fieldInput('Gelar / Jurusan', editing?.degree ?? '');
+      const [fPer, iPer] = fieldInput('Periode', editing?.period ?? '');
+      const [fScore, iScore] = fieldInput('IPK / Predikat', editing?.score ?? '');
+      g.append(fInst, fDeg, fPer, fScore);
+      const [fDesc, iDesc] = fieldTextarea('Deskripsi', editing?.description ?? '', 2);
+      const btnRow = el('div', 'social-row');
+      const saveBtn = el('button', 'btn btn-primary btn-sm', editing ? 'Simpan Perubahan' : 'Tambah Pendidikan');
+      saveBtn.addEventListener('click', () => {
+        if (!iInst.value.trim()) {
+          showFormError('Nama institusi wajib diisi!');
+          iInst.focus();
+          return;
+        }
+        const item: EducationItem = {
+          id: editing?.id ?? makeId('edu'),
+          institution: iInst.value.trim(),
+          degree: iDeg.value.trim(),
+          period: iPer.value.trim(),
+          score: iScore.value.trim(),
+          description: iDesc.value.trim(),
+        };
+        if (editing) {
+          const idx = data.education.findIndex((x) => x.id === editing.id);
+          if (idx !== -1) data.education[idx] = item;
+        } else {
+          data.education.push(item);
+        }
+        persist('Pendidikan disimpan!');
+        renderEducation();
+      });
+      btnRow.append(saveBtn);
+      if (editing) {
+        const cancel = el('button', 'btn btn-sm', 'Batal Edit');
+        cancel.addEventListener('click', () => renderEducation());
+        btnRow.append(cancel);
+      }
+      box.append(g, fDesc, btnRow);
+      panel.append(box);
+
+      const list = el('div', 'admin-list');
+      data.education.forEach((ed, idx) => {
+        const row = el('div', 'admin-item');
+        const info = el('div', 'admin-item-info');
+        info.append(el('h4', '', ed.degree), el('p', '', `${ed.institution} • ${ed.period} • ${ed.score}`));
+        const act = el('div', 'admin-item-actions');
+        const up = el('button', 'btn btn-sm', '↑');
+        up.disabled = idx === 0;
+        const dn = el('button', 'btn btn-sm', '↓');
+        dn.disabled = idx === data.education.length - 1;
+        const editBtn = el('button', 'btn btn-sm', 'Edit');
+        const del = el('button', 'btn btn-danger btn-sm', 'Hapus');
+        up.addEventListener('click', () => moveItem(data.education, idx, -1));
+        dn.addEventListener('click', () => moveItem(data.education, idx, 1));
+        editBtn.addEventListener('click', () => renderEducation(ed.id));
+        del.addEventListener('click', () => {
+          data.education.splice(idx, 1);
+          persist('Pendidikan dihapus!');
+          renderEducation();
+        });
+        act.append(up, dn, editBtn, del);
+        row.append(info, act);
+        list.append(row);
+      });
+      panel.append(list);
+    }
+
+    function renderAchievements(editingId?: string) {
+      panel.replaceChildren();
+      panel.append(el('h2', '', `Kelola Prestasi (${data.achievements.length})`));
+      const editing = editingId ? data.achievements.find((x) => x.id === editingId) : undefined;
+      const box = el('div', 'cv-card');
+      box.style.marginBottom = '1.2rem';
+      box.append(el('h4', '', editing ? `Edit Prestasi: ${editing.title}` : 'Tambah Prestasi Baru'));
+      const g = el('div', 'field-grid');
+      const [fTitle, iTitle] = fieldInput('Judul Prestasi', editing?.title ?? '');
+      const [fIssuer, iIssuer] = fieldInput('Penyelenggara', editing?.issuer ?? '');
+      const [fYear, iYear] = fieldInput('Tahun', editing?.year ?? String(new Date().getFullYear()));
+      const [fLvl, iLvl] = fieldSelect<AchievementItem['level']>('Tingkat', editing?.level ?? 'Nasional', [
+        { value: 'Internasional', label: 'Internasional' },
+        { value: 'Nasional', label: 'Nasional' },
+        { value: 'Regional', label: 'Regional' },
+        { value: 'Kampus', label: 'Kampus' },
+      ]);
+      const [fUrl, iUrl] = fieldInput('Link Sertifikat (opsional)', editing?.credentialUrl ?? '', 'url');
+      g.append(fTitle, fIssuer, fYear, fLvl, fUrl);
+      const [fDesc, iDesc] = fieldTextarea('Deskripsi', editing?.description ?? '', 2);
+      const btnRow = el('div', 'social-row');
+      const saveBtn = el('button', 'btn btn-primary btn-sm', editing ? 'Simpan Perubahan' : 'Tambah Prestasi');
+      saveBtn.addEventListener('click', () => {
+        if (!iTitle.value.trim()) {
+          showFormError('Judul prestasi wajib diisi!');
+          iTitle.focus();
+          return;
+        }
+        if (!validateOptionalUrl(iUrl.value, 'Link Sertifikat', iUrl)) return;
+        const item: AchievementItem = {
+          id: editing?.id ?? makeId('ach'),
+          title: iTitle.value.trim(),
+          issuer: iIssuer.value.trim(),
+          year: iYear.value.trim(),
+          level: iLvl.value as AchievementItem['level'],
+          description: iDesc.value.trim(),
+          credentialUrl: iUrl.value.trim(),
+        };
+        if (editing) {
+          const idx = data.achievements.findIndex((x) => x.id === editing.id);
+          if (idx !== -1) data.achievements[idx] = item;
+        } else {
+          data.achievements.push(item);
+        }
+        persist('Prestasi disimpan!');
+        renderAchievements();
+      });
+      btnRow.append(saveBtn);
+      if (editing) {
+        const cancel = el('button', 'btn btn-sm', 'Batal Edit');
+        cancel.addEventListener('click', () => renderAchievements());
+        btnRow.append(cancel);
+      }
+      box.append(g, fDesc, btnRow);
+      panel.append(box);
+
+      const list = el('div', 'admin-list');
+      data.achievements.forEach((ac, idx) => {
+        const row = el('div', 'admin-item');
+        const info = el('div', 'admin-item-info');
+        info.append(el('h4', '', ac.title), el('p', '', `${ac.issuer} • ${ac.level} • ${ac.year}`));
+        const act = el('div', 'admin-item-actions');
+        const up = el('button', 'btn btn-sm', '↑');
+        up.disabled = idx === 0;
+        const dn = el('button', 'btn btn-sm', '↓');
+        dn.disabled = idx === data.achievements.length - 1;
+        const editBtn = el('button', 'btn btn-sm', 'Edit');
+        const del = el('button', 'btn btn-danger btn-sm', 'Hapus');
+        up.addEventListener('click', () => moveItem(data.achievements, idx, -1));
+        dn.addEventListener('click', () => moveItem(data.achievements, idx, 1));
+        editBtn.addEventListener('click', () => renderAchievements(ac.id));
+        del.addEventListener('click', () => {
+          data.achievements.splice(idx, 1);
+          persist('Prestasi dihapus!');
+          renderAchievements();
+        });
+        act.append(up, dn, editBtn, del);
+        row.append(info, act);
+        list.append(row);
+      });
+      panel.append(list);
+    }
+
+    function renderSkills(editingId?: string) {
+      panel.replaceChildren();
+      panel.append(el('h2', '', `Kelola Keahlian (${data.skills.length})`));
+      const editing = editingId ? data.skills.find((x) => x.id === editingId) : undefined;
+      const box = el('div', 'cv-card');
+      box.style.marginBottom = '1.2rem';
+      box.append(el('h4', '', editing ? `Edit Keahlian: ${editing.name}` : 'Tambah Keahlian Baru'));
+      const g = el('div', 'field-grid');
+      const [fName, iName] = fieldInput('Nama Keahlian', editing?.name ?? '', 'text', 'Contoh: Blender, React, Rust');
+      const [fCat, iCat] = fieldSelect<SkillItem['category']>('Kategori', editing?.category ?? '3D & Creative', [
+        { value: '3D & Creative', label: '3D & Creative' },
+        { value: 'Frontend', label: 'Frontend' },
+        { value: 'Backend', label: 'Backend' },
+        { value: 'Tools', label: 'Tools' },
+        { value: 'Lainnya', label: 'Lainnya' },
+      ]);
+      const [fLvl, iLvl] = fieldInput('Level (5–100)', String(editing?.level ?? 85), 'number');
+      g.append(fName, fCat, fLvl);
+      const btnRow = el('div', 'social-row');
+      const addBtn = el('button', 'btn btn-primary btn-sm', editing ? 'Simpan Perubahan' : 'Tambah Keahlian');
+      addBtn.addEventListener('click', () => {
+        if (!iName.value.trim()) {
+          showFormError('Nama keahlian wajib diisi!');
+          iName.focus();
+          return;
+        }
+        const item: SkillItem = {
+          id: editing?.id ?? makeId('sk'),
+          name: iName.value.trim(),
+          category: iCat.value as SkillItem['category'],
+          level: Math.max(5, Math.min(100, Number(iLvl.value) || 80)),
+        };
+        if (editing) {
+          const idx = data.skills.findIndex((x) => x.id === editing.id);
+          if (idx !== -1) data.skills[idx] = item;
+        } else {
+          data.skills.push(item);
+        }
+        persist(editing ? 'Keahlian diperbarui!' : 'Keahlian baru ditambahkan ke Palung Keahlian 3D!');
+        renderSkills();
+      });
+      btnRow.append(addBtn);
+      if (editing) {
+        const cancel = el('button', 'btn btn-sm', 'Batal Edit');
+        cancel.addEventListener('click', () => renderSkills());
+        btnRow.append(cancel);
+      }
+      box.append(g, btnRow);
+      panel.append(box);
+
+      const list = el('div', 'admin-list');
+      data.skills.forEach((sk, idx) => {
+        const row = el('div', 'admin-item');
+        const info = el('div', 'admin-item-info');
+        info.append(el('h4', '', sk.name), el('p', '', `${sk.category} • ${sk.level}%`));
+        const act = el('div', 'admin-item-actions');
+        const up = el('button', 'btn btn-sm', '↑');
+        up.disabled = idx === 0;
+        const dn = el('button', 'btn btn-sm', '↓');
+        dn.disabled = idx === data.skills.length - 1;
+        const ed = el('button', 'btn btn-sm', 'Edit');
+        const del = el('button', 'btn btn-danger btn-sm', 'Hapus');
+        up.addEventListener('click', () => moveItem(data.skills, idx, -1));
+        dn.addEventListener('click', () => moveItem(data.skills, idx, 1));
+        ed.addEventListener('click', () => renderSkills(sk.id));
+        del.addEventListener('click', () => {
+          data.skills.splice(idx, 1);
+          persist('Keahlian dihapus!');
+          renderSkills();
+        });
+        act.append(up, dn, ed, del);
+        row.append(info, act);
+        list.append(row);
+      });
+      panel.append(list);
+    }
+
+    function renderSocials(editingId?: string) {
+      panel.replaceChildren();
+      panel.append(el('h2', '', 'Kelola Media Sosial (Instagram, LinkedIn, GitHub, dll.)'));
+      const editing = editingId ? data.socials.find((s) => s.id === editingId) : undefined;
+      const box = el('div', 'cv-card');
+      box.style.marginBottom = '1.2rem';
+      box.append(el('h4', '', editing ? `Edit Media Sosial: ${editing.label}` : 'Tambah Media Sosial Baru'));
+      const g = el('div', 'field-grid');
+      const [fPlat, iPlat] = fieldSelect<SocialPlatform>('Platform', editing?.platform ?? 'instagram', [
+        { value: 'instagram', label: 'Instagram' },
+        { value: 'linkedin', label: 'LinkedIn' },
+        { value: 'github', label: 'GitHub' },
+        { value: 'email', label: 'Email' },
+        { value: 'youtube', label: 'YouTube' },
+        { value: 'x', label: 'X / Twitter' },
+        { value: 'tiktok', label: 'TikTok' },
+        { value: 'website', label: 'Website' },
+      ]);
+      const [fLabel, iLabel] = fieldInput('Label Tampilan', editing?.label ?? 'Instagram');
+      const [fHandle, iHandle] = fieldInput('Handle / Username', editing?.handle ?? '@username');
+      const [fUrl, iUrl] = fieldInput('URL Lengkap (https://... atau mailto:...)', editing?.url ?? 'https://');
+      const [fCol, iCol] = fieldInput('Warna Pelampung 3D', editing?.color ?? '#e1306c', 'color');
+      g.append(fPlat, fLabel, fHandle, fUrl, fCol);
+
+      const enWrap = el('label');
+      enWrap.style.cssText = 'display:flex;align-items:center;gap:0.45rem;margin:0.4rem 0 0.85rem;font-size:0.84rem;cursor:pointer;';
+      const iEn = document.createElement('input');
+      iEn.type = 'checkbox';
+      iEn.checked = editing?.enabled ?? true;
+      enWrap.append(iEn, document.createTextNode('Tampilkan di Teluk Sosial 3D'));
+
+      const btnRow = el('div', 'social-row');
+      const saveBtn = el('button', 'btn btn-primary btn-sm', editing ? 'Simpan Perubahan' : 'Tambah Media Sosial');
+      saveBtn.addEventListener('click', () => {
+        if (!iLabel.value.trim()) {
+          showFormError('Label media sosial wajib diisi!');
+          iLabel.focus();
+          return;
+        }
+        if (!validateOptionalUrl(iUrl.value, 'URL Media Sosial', iUrl)) return;
+        const item: SocialItem = {
+          id: editing?.id ?? makeId('soc'),
+          platform: iPlat.value as SocialPlatform,
+          label: iLabel.value.trim(),
+          handle: iHandle.value.trim(),
+          url: iUrl.value.trim(),
+          color: iCol.value || '#38bdf8',
+          enabled: iEn.checked,
+        };
+        if (editing) {
+          const idx = data.socials.findIndex((x) => x.id === editing.id);
+          if (idx !== -1) data.socials[idx] = item;
+        } else {
+          data.socials.push(item);
+        }
+        persist('Media sosial disimpan!');
+        renderSocials();
+      });
+      btnRow.append(saveBtn);
+      if (editing) {
+        const cancel = el('button', 'btn btn-sm', 'Batal Edit');
+        cancel.addEventListener('click', () => renderSocials());
+        btnRow.append(cancel);
+      }
+      box.append(g, enWrap, btnRow);
+      panel.append(box);
+
+      const list = el('div', 'admin-list');
+      data.socials.forEach((soc, idx) => {
+        const row = el('div', 'admin-item');
+        const info = el('div', 'admin-item-info');
+        info.append(el('h4', '', `${soc.label}${soc.enabled ? '' : ' (Nonaktif)'}`), el('p', '', `${soc.handle} • ${soc.url}`));
+        const act = el('div', 'admin-item-actions');
+        const up = el('button', 'btn btn-sm', '↑');
+        up.disabled = idx === 0;
+        const dn = el('button', 'btn btn-sm', '↓');
+        dn.disabled = idx === data.socials.length - 1;
+        const ed = el('button', 'btn btn-sm', 'Edit');
+        const del = el('button', 'btn btn-danger btn-sm', 'Hapus');
+        up.addEventListener('click', () => moveItem(data.socials, idx, -1));
+        dn.addEventListener('click', () => moveItem(data.socials, idx, 1));
+        ed.addEventListener('click', () => renderSocials(soc.id));
+        del.addEventListener('click', () => {
+          data.socials.splice(idx, 1);
+          persist('Sosial dihapus!');
+          renderSocials();
+        });
+        act.append(up, dn, ed, del);
+        row.append(info, act);
+        list.append(row);
+      });
+      panel.append(list);
+    }
+
+    function renderSettings() {
+      panel.replaceChildren();
+      panel.append(el('h2', '', 'Pengaturan & Cadangan Data'));
+      const g = el('div', 'field-grid');
+      const [fPass, iPass] = fieldInput('Kode Akses Admin (lokal)', data.settings.adminPasscode);
+      const [fCam, iCam] = fieldSelect<'third' | 'first'>('Kamera Default Saat Berenang', data.settings.defaultCamera, [
+        { value: 'third', label: 'Tampak Ikan (3rd Person)' },
+        { value: 'first', label: 'POV Ikan (1st Person)' },
+      ]);
+      const [fQual, iQual] = fieldSelect<'high' | 'medium' | 'low'>('Kualitas Grafis Default', data.settings.quality, [
+        { value: 'high', label: 'Tinggi' },
+        { value: 'medium', label: 'Sedang' },
+        { value: 'low', label: 'Ringan' },
+      ]);
+      g.append(fPass, fCam, fQual);
+
+      const saveBtn = el('button', 'btn btn-primary btn-sm', 'Simpan Pengaturan');
+      saveBtn.addEventListener('click', () => {
+        data.settings = {
+          adminPasscode: iPass.value.trim() || 'laut2026',
+          defaultCamera: iCam.value as 'third' | 'first',
+          quality: iQual.value as 'high' | 'medium' | 'low',
+        };
+        persist('Pengaturan diperbarui!');
+      });
+
+      const ioBox = el('div', 'cv-card');
+      ioBox.style.marginTop = '1.25rem';
+      ioBox.append(
+        el('h4', '', 'Ekspor / Impor / Reset portfolio.json'),
+        el('p', '', 'Gunakan Ekspor JSON untuk mengunduh cadangan atau menimpa src/data/portfolio.json sebelum deploy permanen.')
+      );
+      const row = el('div', 'social-row');
+      row.style.marginTop = '0.85rem';
+      const expBtn = el('button', 'btn btn-sm', 'Unduh portfolio.json');
+      expBtn.addEventListener('click', () => downloadPortfolioJson(data));
+
+      const copyJsonBtn = el('button', 'btn btn-sm', 'Salin JSON');
+      copyJsonBtn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(JSON.stringify(validatePortfolioData(data), null, 2));
+          saveStatus.textContent = 'JSON berhasil disalin ke clipboard!';
+          saveStatus.style.color = '#4ade80';
+        } catch {
+          showFormError('Gagal menyalin ke clipboard — gunakan tombol Unduh portfolio.json.');
+        }
+      });
+
+      const fileInp = document.createElement('input');
+      fileInp.type = 'file';
+      fileInp.accept = 'application/json,.json';
+      fileInp.style.display = 'none';
+      const impBtn = el('button', 'btn btn-sm', 'Impor File JSON');
+      impBtn.addEventListener('click', () => fileInp.click());
+      fileInp.addEventListener('change', async () => {
+        const f = fileInp.files?.[0];
+        if (!f) return;
+        try {
+          const parsed = JSON.parse(await f.text());
+          data = validatePortfolioData(parsed);
+          persist('Data JSON berhasil diimpor!');
+          renderSettings();
+        } catch (err) {
+          saveStatus.textContent = err instanceof Error ? err.message : 'Gagal membaca file JSON.';
+          saveStatus.style.color = '#fb7185';
+        } finally {
+          fileInp.value = '';
+        }
+      });
+
+      const resetBtn = el('button', 'btn btn-danger btn-sm', 'Reset ke Data Contoh Default');
+      resetBtn.addEventListener('click', () => {
+        if (window.confirm('Reset seluruh data ke bawaan default? Perubahan browser akan dihapus.')) {
+          data = resetPortfolioData();
+          saveStatus.textContent = 'Data dikembalikan ke contoh default.';
+          saveStatus.style.color = '#bae6fd';
+          renderSettings();
+        }
+      });
+
+      row.append(expBtn, copyJsonBtn, impBtn, fileInp, resetBtn);
+      ioBox.append(row);
+      panel.append(g, saveBtn, ioBox);
+    }
+
+    function renderTab() {
+      document.querySelectorAll<HTMLButtonElement>('.admin-tab').forEach((b) => {
+        b.classList.toggle('active', b.dataset.tab === currentTab);
+      });
+      if (currentTab === 'profile') renderProfile();
+      else if (currentTab === 'projects') renderProjects();
+      else if (currentTab === 'experiences') renderExperiences();
+      else if (currentTab === 'education') renderEducation();
+      else if (currentTab === 'achievements') renderAchievements();
+      else if (currentTab === 'skills') renderSkills();
+      else if (currentTab === 'socials') renderSocials();
+      else renderSettings();
+    }
+
+    async function unlockDashboard() {
+      authGate.classList.add('hidden');
+      adminApp.classList.remove('hidden');
+      devSaveReady = await isDevSaveAvailable();
+      if (devSaveReady) {
+        btnSaveDisk.classList.remove('hidden');
+        modeBanner.textContent =
+          'Mode Dev aktif: selain tersimpan otomatis di browser, Anda bisa menekan "Simpan ke Disk (Dev)" untuk menulis permanen ke src/data/portfolio.json!';
+      }
+      renderTab();
+    }
+
+    if (window.sessionStorage.getItem(AUTH_SESSION_KEY) === '1') {
+      void unlockDashboard();
+    }
+
+    loginForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const entered = passcodeInput.value.trim();
+      const expected = data.settings.adminPasscode || 'laut2026';
+      if (entered === expected) {
+        window.sessionStorage.setItem(AUTH_SESSION_KEY, '1');
+        loginError.classList.add('hidden');
+        void unlockDashboard();
+      } else {
+        loginError.textContent = 'Kode akses salah. (Default bawaan: laut2026)';
+        loginError.classList.remove('hidden');
+      }
+    });
+
+    document.getElementById('admin-tabs')!.addEventListener('click', (e) => {
+      const target = (e.target as HTMLElement).closest<HTMLButtonElement>('.admin-tab');
+      if (target?.dataset.tab) {
+        currentTab = target.dataset.tab;
+        renderTab();
+      }
+    });
+
+    document.getElementById('btn-export')!.addEventListener('click', () => downloadPortfolioJson(data));
+    btnSaveDisk.addEventListener('click', async () => {
+      const res = await savePortfolioToDiskDev(data);
+      if (res.ok) {
+        saveStatus.textContent = 'Tersimpan permanen ke src/data/portfolio.json!';
+        saveStatus.style.color = '#4ade80';
+      } else {
+        saveStatus.textContent = res.error || 'Gagal menyimpan ke disk.';
+        saveStatus.style.color = '#fb7185';
+      }
+    });
+    document.getElementById('btn-logout')!.addEventListener('click', () => {
+      window.sessionStorage.removeItem(AUTH_SESSION_KEY);
+      adminApp.classList.add('hidden');
+      authGate.classList.remove('hidden');
+      passcodeInput.value = '';
+    });
+  </script>
+</BaseLayout>

@@ -1,0 +1,325 @@
+{
+  "profile": {
+    "name": "Arka Samudra Pratama",
+    "nickname": "Arka",
+    "role": "Creative Web Developer & 3D Engineer",
+    "tagline": "Membangun pengalaman web interaktif yang hidup, ringan, dan berkesan.",
+    "bio": "Pengembang web kreatif berbasis di Indonesia yang menggabungkan rekayasa perangkat lunak modern, grafis WebGL/Three.js, dan animasi GSAP untuk menciptakan produk digital yang mengalir sealami arus laut. Data ini adalah contoh bawaan — silakan ubah seluruh profil, tautan Instagram/LinkedIn, proyek, pengalaman, pendidikan, dan prestasi melalui halaman /admin.",
+    "location": "Yogyakarta, Indonesia",
+    "email": "halo@arkasamudra.example",
+    "availability": "Terbuka untuk kolaborasi & proyek kreatif",
+    "avatarInitials": "AS",
+    "catName": "Oyen",
+    "fishPalette": "orange"
+  },
+  "projects": [
+    {
+      "id": "proj-1",
+      "title": "Nusantara Wave Engine",
+      "category": "WebGL & Shader",
+      "year": "2026",
+      "summary": "Simulator ombak pesisir interaktif real-time dengan shader air GLSL super ringan.",
+      "description": "Eksperimen grafis 3D berbasis Three.js dan custom GLSL untuk memodelkan refraksi air, kaustik dasar laut, dan buih pantai pada 60 FPS bahkan di laptop spesifikasi menengah.",
+      "tech": [
+        "Three.js",
+        "GLSL",
+        "TypeScript",
+        "Astro"
+      ],
+      "liveUrl": "https://example.com/nusantara-wave",
+      "repoUrl": "https://github.com/example/nusantara-wave",
+      "color": "#38bdf8",
+      "featured": true
+    },
+    {
+      "id": "proj-2",
+      "title": "Katalog Terumbu Interaktif",
+      "category": "Fullstack App",
+      "year": "2025",
+      "summary": "Platform edukasi keanekaragaman terumbu karang Indonesia lengkap dengan peta spasial.",
+      "description": "Aplikasi web cepat yang memetakan 140+ titik konservasi karang dengan filter spesies, visualisasi tren pemutihan air laut, dan dashboard kontributor komunitas penyelam.",
+      "tech": [
+        "Astro",
+        "React",
+        "Supabase",
+        "MapLibre"
+      ],
+      "liveUrl": "https://example.com/katalog-terumbu",
+      "repoUrl": "https://github.com/example/katalog-terumbu",
+      "color": "#2dd4bf",
+      "featured": true
+    },
+    {
+      "id": "proj-3",
+      "title": "LayarMotion UI Kit",
+      "category": "Open Source",
+      "year": "2025",
+      "summary": "Koleksi komponen animasi scroll dan transisi mikro berbasis GSAP ScrollTrigger.",
+      "description": "Library ringan tanpa dependensi berat untuk membantu desainer dan frontend developer merakit storytelling visual, parallax lembut, dan reveal tipografi yang ramah aksesibilitas.",
+      "tech": [
+        "GSAP",
+        "CSS",
+        "Vite",
+        "TypeScript"
+      ],
+      "liveUrl": "https://example.com/layarmotion",
+      "repoUrl": "https://github.com/example/layarmotion",
+      "color": "#fb923c",
+      "featured": true
+    },
+    {
+      "id": "proj-4",
+      "title": "ArusKas UMKM",
+      "category": "Product Engineering",
+      "year": "2024",
+      "summary": "Aplikasi pencatatan arus kas dan inventaris harian yang bisa berjalan offline-first.",
+      "description": "Dirancang untuk pelaku usaha pesisir dan warung lokal dengan sinkronisasi otomatis saat sinyal kembali, laporan laba-rugi ringkas, dan ekspor PDF sekali klik.",
+      "tech": [
+        "PWA",
+        "IndexedDB",
+        "Node.js",
+        "PostgreSQL"
+      ],
+      "liveUrl": "https://example.com/aruskas",
+      "repoUrl": "https://github.com/example/aruskas",
+      "color": "#a78bfa",
+      "featured": false
+    },
+    {
+      "id": "proj-5",
+      "title": "Dermaga Audio Synth",
+      "category": "Creative Coding",
+      "year": "2024",
+      "summary": "Synthesizer suasana laut berbasis Web Audio API murni tanpa file MP3 eksternal.",
+      "description": "Membangkitkan deburan ombak, angin pelabuhan, gelembung bawah air, dan lonceng sonar harmonis secara prosedural langsung di browser dengan ukuran bundle di bawah 12 KB.",
+      "tech": [
+        "Web Audio API",
+        "Canvas 2D",
+        "TypeScript"
+      ],
+      "liveUrl": "https://example.com/dermaga-audio",
+      "repoUrl": "https://github.com/example/dermaga-audio",
+      "color": "#f472b6",
+      "featured": false
+    }
+  ],
+  "experiences": [
+    {
+      "id": "exp-1",
+      "role": "Senior Creative Frontend Engineer",
+      "organization": "Studio Pelayaran Digital",
+      "location": "Yogyakarta (Remote)",
+      "period": "2024 – Sekarang",
+      "description": "Memimpin pengembangan situs interaktif 3D, kampanye produk berbasis WebGL, dan arsitektur frontend berkecepatan tinggi dengan Astro & GSAP.",
+      "highlights": [
+        "Meningkatkan skor Core Web Vitals klien hingga rata-rata 97/100.",
+        "Merancang pipeline instancing Three.js yang memangkas waktu muat aset 68%.",
+        "Membimbing tim 4 frontend developer dalam praktik animasi dan aksesibilitas."
+      ]
+    },
+    {
+      "id": "exp-2",
+      "role": "Frontend Developer",
+      "organization": "Bahari Tech Solutions",
+      "location": "Jakarta",
+      "period": "2022 – 2024",
+      "description": "Membangun dashboard pemantauan logistik maritim, peta pelayaran real-time, serta sistem desain komponen lintas tim.",
+      "highlights": [
+        "Menyusun library 45+ komponen UI terdokumentasi dan teruji otomatis.",
+        "Mengurangi beban bundle JavaScript awal sebesar 42% lewat code splitting.",
+        "Berkolaborasi erat dengan desainer produk dalam prototyping interaktif."
+      ]
+    },
+    {
+      "id": "exp-3",
+      "role": "Web Developer Intern & Asisten Lab",
+      "organization": "Lab Multimedia & Grafika Komputer",
+      "location": "Yogyakarta",
+      "period": "2021 – 2022",
+      "description": "Mendampingi praktikum pemrograman web, pengantar grafika 3D, serta membantu riset visualisasi data berbasis browser.",
+      "highlights": [
+        "Membantu lebih dari 120 mahasiswa memahami dasar shader dan matriks 3D.",
+        "Mengembangkan portal repositori tugas dan showcase karya akhir angkatan."
+      ]
+    }
+  ],
+  "education": [
+    {
+      "id": "edu-1",
+      "institution": "Universitas Contoh Nusantara",
+      "degree": "S1 Teknik Informatika",
+      "period": "2019 – 2023",
+      "score": "IPK 3.88 / 4.00 (Cum Laude)",
+      "description": "Fokus riset pada grafika komputer berbasis web, interaksi manusia-komputer (HCI), dan optimasi performa aplikasi multimedia."
+    },
+    {
+      "id": "edu-2",
+      "institution": "Akademi Kreatif Digital",
+      "degree": "Bootcamp Creative WebGL & Motion",
+      "period": "2023",
+      "score": "Lulusan Terbaik",
+      "description": "Program intensif shader GLSL, fisika animasi interaktif, storytelling berbasis scroll, dan optimasi GPU mobile."
+    }
+  ],
+  "achievements": [
+    {
+      "id": "ach-1",
+      "title": "Juara 1 Web Creative & Interactive Design",
+      "issuer": "Festival Digital Nusantara",
+      "year": "2025",
+      "level": "Nasional",
+      "description": "Meraih skor tertinggi untuk kategori penceritaan visual 3D, kelancaran performa, dan orisinalitas interaksi pengguna.",
+      "credentialUrl": "https://example.com/sertifikat/fdn-2025"
+    },
+    {
+      "id": "ach-2",
+      "title": "Honorable Mention — Creative Coding Showcase",
+      "issuer": "Asia Pacific WebGL Collective",
+      "year": "2024",
+      "level": "Internasional",
+      "description": "Diapresiasi atas efisiensi shader kaustik bawah laut dan pengalaman transisi scroll yang mulus pada perangkat seluler.",
+      "credentialUrl": "https://example.com/sertifikat/apwc-2024"
+    },
+    {
+      "id": "ach-3",
+      "title": "Finalis Terbaik Hackathon Maritim",
+      "issuer": "Komunitas Inovasi Laut Indonesia",
+      "year": "2024",
+      "level": "Nasional",
+      "description": "Membangun prototipe pemetaan sampah pesisir berbasis partisipasi warga dalam waktu 36 jam.",
+      "credentialUrl": "https://example.com/sertifikat/hack-maritim"
+    },
+    {
+      "id": "ach-4",
+      "title": "Mahasiswa Berprestasi Bidang Teknologi",
+      "issuer": "Fakultas Ilmu Komputer",
+      "year": "2023",
+      "level": "Kampus",
+      "description": "Penghargaan atas kontribusi pengembangan platform akademik open-source dan publikasi proyek grafika web.",
+      "credentialUrl": ""
+    }
+  ],
+  "skills": [
+    {
+      "id": "sk-1",
+      "name": "Three.js & WebGL",
+      "category": "3D & Creative",
+      "level": 94
+    },
+    {
+      "id": "sk-2",
+      "name": "GLSL Shaders",
+      "category": "3D & Creative",
+      "level": 86
+    },
+    {
+      "id": "sk-3",
+      "name": "GSAP & ScrollTrigger",
+      "category": "3D & Creative",
+      "level": 92
+    },
+    {
+      "id": "sk-4",
+      "name": "Astro",
+      "category": "Frontend",
+      "level": 93
+    },
+    {
+      "id": "sk-5",
+      "name": "TypeScript",
+      "category": "Frontend",
+      "level": 91
+    },
+    {
+      "id": "sk-6",
+      "name": "CSS & Responsive UI",
+      "category": "Frontend",
+      "level": 90
+    },
+    {
+      "id": "sk-7",
+      "name": "Node.js & REST API",
+      "category": "Backend",
+      "level": 82
+    },
+    {
+      "id": "sk-8",
+      "name": "PostgreSQL / Supabase",
+      "category": "Backend",
+      "level": 78
+    },
+    {
+      "id": "sk-9",
+      "name": "Web Audio API",
+      "category": "3D & Creative",
+      "level": 80
+    },
+    {
+      "id": "sk-10",
+      "name": "Git & CI/CD",
+      "category": "Tools",
+      "level": 87
+    }
+  ],
+  "socials": [
+    {
+      "id": "soc-1",
+      "platform": "instagram",
+      "label": "Instagram",
+      "handle": "@arkasamudra.dev",
+      "url": "https://instagram.com/arkasamudra.dev",
+      "color": "#e1306c",
+      "enabled": true
+    },
+    {
+      "id": "soc-2",
+      "platform": "linkedin",
+      "label": "LinkedIn",
+      "handle": "in/arkasamudra",
+      "url": "https://linkedin.com/in/arkasamudra",
+      "color": "#0a66c2",
+      "enabled": true
+    },
+    {
+      "id": "soc-3",
+      "platform": "github",
+      "label": "GitHub",
+      "handle": "@arkasamudra",
+      "url": "https://github.com/arkasamudra",
+      "color": "#cbd5e1",
+      "enabled": true
+    },
+    {
+      "id": "soc-4",
+      "platform": "email",
+      "label": "Email",
+      "handle": "halo@arkasamudra.example",
+      "url": "mailto:halo@arkasamudra.example",
+      "color": "#38bdf8",
+      "enabled": true
+    },
+    {
+      "id": "soc-5",
+      "platform": "youtube",
+      "label": "YouTube",
+      "handle": "@ArkaSamudraLab",
+      "url": "https://youtube.com/@ArkaSamudraLab",
+      "color": "#ef4444",
+      "enabled": true
+    },
+    {
+      "id": "soc-6",
+      "platform": "x",
+      "label": "X / Twitter",
+      "handle": "@arkasamudra",
+      "url": "https://x.com/arkasamudra",
+      "color": "#94a3b8",
+      "enabled": true
+    }
+  ],
+  "settings": {
+    "adminPasscode": "laut2026",
+    "defaultCamera": "third",
+    "quality": "high"
+  }
+}
