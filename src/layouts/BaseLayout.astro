@@ -45,12 +45,6 @@ const ogImageUrl = Astro.site ? new URL('/og-image.png', Astro.site).href : '/og
   </head>
   <body>
     <slot />
-    <script>
-      if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/sw.js').catch(() => {});
-        });
-      }
-    </script>
+    <script is:inline src="/sw-register.js" defer></script>
   </body>
 </html>
