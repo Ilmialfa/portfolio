@@ -16,6 +16,9 @@ const REQUIRED_TOP_KEYS = [
   'socials',
   'settings',
 ];
+// Optional array keys kept backward-compatible for older JSON backups;
+// normalized to [] if omitted and strictly validated when present.
+const OPTIONAL_ARRAY_KEYS = ['committees', 'publications'];
 
 function isLocalhost(value) {
   if (!value) return false;
@@ -87,6 +90,15 @@ function devPortfolioSavePlugin() {
                 throw new Error(`Field ${arrKey} must be an array`);
               }
             }
+            for (const optKey of OPTIONAL_ARRAY_KEYS) {
+              if (optKey in parsed) {
+                if (!Array.isArray(parsed[optKey])) {
+                  throw new Error(`Field ${optKey} must be an array`);
+                }
+              } else {
+                parsed[optKey] = [];
+              }
+            }
             await fs.writeFile(DATA_FILE, JSON.stringify(parsed, null, 2) + '\n', 'utf8');
             res.statusCode = 200;
             res.setHeader('Content-Type', 'application/json');
@@ -103,7 +115,7 @@ function devPortfolioSavePlugin() {
 }
 
 export default defineConfig({
-  // site: 'https://your-domain.example', // Uncomment & set your production domain when deploying
+  site: 'https://ocean-portfolio-beta.vercel.app',
   output: 'static',
   vite: {
     plugins: [devPortfolioSavePlugin()],

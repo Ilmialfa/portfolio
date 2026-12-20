@@ -1,319 +1,564 @@
 {
   "profile": {
-    "name": "Arka Samudra Pratama",
-    "nickname": "Arka",
-    "role": "Creative Web Developer & 3D Engineer",
-    "tagline": "Membangun pengalaman web interaktif yang hidup, ringan, dan berkesan.",
-    "bio": "Pengembang web kreatif berbasis di Indonesia yang menggabungkan rekayasa perangkat lunak modern, grafis WebGL/Three.js, dan animasi GSAP untuk menciptakan produk digital yang mengalir sealami arus laut. Data ini adalah contoh bawaan — silakan ubah seluruh profil, tautan Instagram/LinkedIn, proyek, pengalaman, pendidikan, dan prestasi melalui halaman /admin.",
-    "location": "Yogyakarta, Indonesia",
-    "email": "halo@arkasamudra.example",
-    "availability": "Terbuka untuk kolaborasi & proyek kreatif",
-    "avatarInitials": "AS",
+    "name": "M. Ilmi Alfaridzi",
+    "nickname": "Ilmi",
+    "role": "Informatics Student • Full-Stack Developer • COO KaryaKita",
+    "tagline": "Menjembatani rekayasa perangkat lunak presisi, bahasa pemrograman Nusantara, dan komunikasi panggung yang berdampak.",
+    "bio": "Mahasiswa Teknik Informatika yang aktif dalam pengembangan teknologi, kepemimpinan organisasi, kewirausahaan digital, serta pengabdian masyarakat. Berpengalaman memimpin organisasi sosial, seni, dan literasi sejak tingkat daerah hingga nasional. Saat ini berperan sebagai Chief Operating Officer (COO) pada platform digital KaryaKita, dengan fokus pada pengelolaan operasional, kolaborasi, dan pengembangan produk. Memiliki minat kuat pada riset, literasi, seni budaya, serta inovasi berbasis teknologi.",
+    "location": "Pekanbaru, Riau",
+    "email": "Alfaridziilmi@gmail.com",
+    "phone": "082248001571",
+    "availability": "Terbuka untuk kolaborasi, proyek web, riset & undangan bicara",
+    "avatarInitials": "MI",
     "catName": "Oyen",
     "fishPalette": "orange"
   },
   "projects": [
     {
-      "id": "proj-1",
-      "title": "Nusantara Wave Engine",
-      "category": "WebGL & Shader",
+      "id": "nailartbyaraa",
+      "title": "Nail Art by Araa",
+      "category": "Web Client • Live",
       "year": "2026",
-      "summary": "Simulator ombak pesisir interaktif real-time dengan shader air GLSL super ringan.",
-      "description": "Eksperimen grafis 3D berbasis Three.js dan custom GLSL untuk memodelkan refraksi air, kaustik dasar laut, dan buih pantai pada 60 FPS bahkan di laptop spesifikasi menengah.",
-      "tech": [
-        "Three.js",
-        "GLSL",
-        "TypeScript",
-        "Astro"
-      ],
-      "liveUrl": "https://example.com/nusantara-wave",
-      "repoUrl": "https://github.com/example/nusantara-wave",
+      "summary": "Website reservasi dan katalog layanan salon nail art modern dengan deployment produksi.",
+      "description": "Aplikasi web Laravel + React/TypeScript lengkap untuk Nail Art by Araa dengan katalog desain, alur pemesanan pelanggan, panel pengelolaan admin, dan pipeline deployment otomatis ke cPanel di domain resmi nailartbyaraa.my.id.",
+      "tech": ["Laravel", "TypeScript", "React", "cPanel"],
+      "liveUrl": "https://nailartbyaraa.my.id",
+      "repoUrl": "https://github.com/Ilmialfa/web-nailartbyaraa",
+      "color": "#f472b6",
+      "featured": true
+    },
+    {
+      "id": "gurindam",
+      "title": "Gurindam (.grd)",
+      "category": "Compiler & Bahasa",
+      "year": "2026",
+      "summary": "Bahasa pemrograman modern berlogat Melayu Siak (Riau) lengkap dengan kompilator ES2024 & playground.",
+      "description": "Terinspirasi dari Gurindam Dua Belas (Raja Ali Haji), Gurindam menyatukan kosakata Melayu dialek Siak dengan pengetikan bertahap, sebab-akibat eksplisit (campak/mengapo/kenapo), kerangka web HTTP + SQLite bawaan, LSP, serta playground interaktif di browser.",
+      "tech": ["TypeScript", "Compiler", "ES2024", "SQLite"],
+      "liveUrl": "https://gurindam.vercel.app",
+      "repoUrl": "https://github.com/Ilmialfa/gurindam",
+      "color": "#fbbf24",
+      "featured": true
+    },
+    {
+      "id": "bukabunga",
+      "title": "BukaBunga",
+      "category": "FinTech Forensics",
+      "year": "2026",
+      "summary": "Mesin forensik bunga tersembunyi kredit, paylater, pinjol, KPR floating & leasing (100% luring).",
+      "description": "Membongkar suku bunga efektif tahunan tersembunyi dari brosur cicilan datar, promo paylater 0%, dan KPR floating menggunakan metode numerik Newton-Raphson IRR/XIRR langsung di RAM browser tanpa mengirim data ke server.",
+      "tech": ["TypeScript", "Newton-Raphson", "IRR/XIRR", "Offline-First"],
+      "liveUrl": "https://bukabunga.vercel.app",
+      "repoUrl": "https://github.com/Ilmialfa/bukabunga",
       "color": "#38bdf8",
       "featured": true
     },
     {
-      "id": "proj-2",
-      "title": "Katalog Terumbu Interaktif",
-      "category": "Fullstack App",
-      "year": "2025",
-      "summary": "Platform edukasi keanekaragaman terumbu karang Indonesia lengkap dengan peta spasial.",
-      "description": "Aplikasi web cepat yang memetakan 140+ titik konservasi karang dengan filter spesies, visualisasi tren pemutihan air laut, dan dashboard kontributor komunitas penyelam.",
-      "tech": [
-        "Astro",
-        "React",
-        "Supabase",
-        "MapLibre"
-      ],
-      "liveUrl": "https://example.com/katalog-terumbu",
-      "repoUrl": "https://github.com/example/katalog-terumbu",
+      "id": "gilir",
+      "title": "GILIR (.gilir)",
+      "category": "Constraint Solver",
+      "year": "2026",
+      "summary": "Bahasa deklaratif dan solver penjadwalan anti-bentrok berbasis CSP + ALNS + MUS Finder di WebWorker.",
+      "description": "Menyusun jadwal sekolah, praktikum lab, hingga jadwal jaga IGD Puskesmas/RS 3-shift secara otomatis dan adil dengan Forward Checking + MRV bitmask 32-bit, ALNS Soft Optimizer, serta deteksi akar bentrok (MUS Finder) tanpa server.",
+      "tech": ["TypeScript", "WebWorker", "CSP", "ALNS"],
+      "liveUrl": "https://gilir-mauve.vercel.app",
+      "repoUrl": "https://github.com/Ilmialfa/gilir",
       "color": "#2dd4bf",
       "featured": true
     },
     {
-      "id": "proj-3",
-      "title": "LayarMotion UI Kit",
-      "category": "Open Source",
-      "year": "2025",
-      "summary": "Koleksi komponen animasi scroll dan transisi mikro berbasis GSAP ScrollTrigger.",
-      "description": "Library ringan tanpa dependensi berat untuk membantu desainer dan frontend developer merakit storytelling visual, parallax lembut, dan reveal tipografi yang ramah aksesibilitas.",
-      "tech": [
-        "GSAP",
-        "CSS",
-        "Vite",
-        "TypeScript"
-      ],
-      "liveUrl": "https://example.com/layarmotion",
-      "repoUrl": "https://github.com/example/layarmotion",
+      "id": "ukurbangun",
+      "title": "UkurBangun (.ukur)",
+      "category": "CAD & Compiler",
+      "year": "2026",
+      "summary": "Bahasa gambar kerja arsitektur deklaratif, penghitung material SNI, dan ekspor AutoCAD DXF R12.",
+      "description": "Mengompilasi spesifikasi denah berbahasa Indonesia dengan aritmetika milimeter bulat (int32 mm) menjadi gambar kerja berskala 1:100, daftar material SNI/RAB (bata, hebel, tulangan, atap), serta file vektor standar AutoCAD .DXF R12.",
+      "tech": ["TypeScript", "CAD", "DXF R12", "SNI"],
+      "liveUrl": "https://ukurbangun.vercel.app",
+      "repoUrl": "https://github.com/Ilmialfa/ukurbangun",
       "color": "#fb923c",
       "featured": true
     },
     {
-      "id": "proj-4",
-      "title": "ArusKas UMKM",
-      "category": "Product Engineering",
-      "year": "2024",
-      "summary": "Aplikasi pencatatan arus kas dan inventaris harian yang bisa berjalan offline-first.",
-      "description": "Dirancang untuk pelaku usaha pesisir dan warung lokal dengan sinkronisasi otomatis saat sinyal kembali, laporan laba-rugi ringkas, dan ekspor PDF sekali klik.",
-      "tech": [
-        "PWA",
-        "IndexedDB",
-        "Node.js",
-        "PostgreSQL"
-      ],
-      "liveUrl": "https://example.com/aruskas",
-      "repoUrl": "https://github.com/example/aruskas",
-      "color": "#a78bfa",
+      "id": "suri",
+      "title": "SURI (.suri)",
+      "category": "Heritage Compiler",
+      "year": "2026",
+      "summary": "Kompilator kristalografi pola tenun Songket, Lurik & Ulos ke standar .WIF 1.1 dan kartu ATBM A4.",
+      "description": "Mengompilasi skema cucukan, ikatan, dan injakan ke matriks anyaman kain dua arah, melakukan faktorisasi gun minimum matematis, memeriksa cacat float fisik secara siklik, dan menghasilkan kartu kerja penenun ATBM.",
+      "tech": ["TypeScript", "Matrix Factorization", "WIF 1.1", "Textile"],
+      "liveUrl": "https://suri-weave.vercel.app",
+      "repoUrl": "https://github.com/Ilmialfa/suri",
+      "color": "#c084fc",
       "featured": false
     },
     {
-      "id": "proj-5",
-      "title": "Dermaga Audio Synth",
-      "category": "Creative Coding",
-      "year": "2024",
-      "summary": "Synthesizer suasana laut berbasis Web Audio API murni tanpa file MP3 eksternal.",
-      "description": "Membangkitkan deburan ombak, angin pelabuhan, gelembung bawah air, dan lonceng sonar harmonis secara prosedural langsung di browser dengan ukuran bundle di bawah 12 KB.",
-      "tech": [
-        "Web Audio API",
-        "Canvas 2D",
-        "TypeScript"
-      ],
-      "liveUrl": "https://example.com/dermaga-audio",
-      "repoUrl": "https://github.com/example/dermaga-audio",
-      "color": "#f472b6",
+      "id": "amanah",
+      "title": "Amanah (.amn)",
+      "category": "Ledger & Cryptography",
+      "year": "2026",
+      "summary": "Bahasa akuntansi buku besar berpasangan bertipe peruntukan dana (BigInt) dengan SHA-256 & Merkle Tree.",
+      "description": "Menjaga transparansi keuangan masjid, koperasi, dan dana publik menggunakan sistem tipe arus dana dependen, aritmetika BigInt Rupiah utuh tanpa float, rantai hash kronologis SHA-256, serta bukti inklusi Pohon Merkle.",
+      "tech": ["TypeScript", "SHA-256", "Merkle Tree", "BigInt"],
+      "liveUrl": "https://amanah-ledger-eight.vercel.app",
+      "repoUrl": "https://github.com/Ilmialfa/amanah",
+      "color": "#4ade80",
+      "featured": false
+    },
+    {
+      "id": "titilaras",
+      "title": "Titilaras (.lrs)",
+      "category": "Audio & Compiler",
+      "year": "2026",
+      "summary": "Bahasa komposisi algoritmik mikrotonal dan sintesis fisika musik Nusantara (AudioWorklet).",
+      "description": "Pemodelan akustik getaran bilah perunggu gamelan, modulasi ombak berpasangan, aritmetika siklus rasional BigInt, notasi Kepatihan SVG/A4, serta ekspor MIDI dan RIFF/WAVE langsung dari browser tanpa sampel eksternal.",
+      "tech": ["TypeScript", "AudioWorklet", "Physical Modeling", "Gamelan"],
+      "liveUrl": "https://titilaras.vercel.app",
+      "repoUrl": "https://github.com/Ilmialfa/titilaras",
+      "color": "#f59e0b",
+      "featured": false
+    },
+    {
+      "id": "undang",
+      "title": "Undang (.udg)",
+      "category": "Formal Verification",
+      "year": "2026",
+      "summary": "Bahasa spesifikasi formal, pemeriksa model logika deontik, dan kompilator kontrak hukum Indonesia.",
+      "description": "Memverifikasi konsistensi kewajiban, larangan, dan tenggat waktu kontrak menggunakan Timed Deontic Finite-State Machine Verifier serta menandatangani akta perjanjian dengan SHA-256.",
+      "tech": ["TypeScript", "Deontic Logic", "Model Checking", "LegalTech"],
+      "liveUrl": "https://undang-lang.vercel.app",
+      "repoUrl": "https://github.com/Ilmialfa/undang",
+      "color": "#93c5fd",
+      "featured": false
+    },
+    {
+      "id": "finsight-ai",
+      "title": "FinSight AI",
+      "category": "AI & Dashboard",
+      "year": "2026",
+      "summary": "Platform intelijen finansial & analitik prediktif berbasis Next.js 16, React 19 & OpenAI.",
+      "description": "Menganalisis riwayat transaksi untuk mengelompokkan pengeluaran berulang, mendeteksi deviasi belanja, serta memproyeksikan saldo akhir bulan dengan output terstruktur OpenAI dan grafik Recharts interaktif.",
+      "tech": ["Next.js 16", "React 19", "OpenAI", "Recharts"],
+      "liveUrl": "https://finsight-ai-vert.vercel.app",
+      "repoUrl": "https://github.com/Ilmialfa/finsight-ai",
+      "color": "#22d3ee",
+      "featured": false
+    },
+    {
+      "id": "omniconvert",
+      "title": "OmniConvert",
+      "category": "WebAssembly",
+      "year": "2026",
+      "summary": "Toolkit konversi 56+ format file 100% di sisi klien dengan privasi penuh berbasis WebAssembly.",
+      "description": "Seluruh proses transkode dokumen dan media berjalan lokal di sandbox memori browser lewat FFmpeg WASM dan Web Workers tanpa pernah mengunggah file sensitif ke cloud.",
+      "tech": ["WebAssembly", "FFmpeg", "Next.js", "Web Workers"],
+      "liveUrl": "https://omniconvert-mu.vercel.app",
+      "repoUrl": "https://github.com/Ilmialfa/OmniConvert",
+      "color": "#a78bfa",
+      "featured": true
+    },
+    {
+      "id": "pkkmb-oneqr",
+      "title": "PKKMB UMRI OneQR",
+      "category": "PWA & Operations",
+      "year": "2026",
+      "summary": "PWA operasional panitia PKKMB UMRI dengan scanner QR permanen, laporan & sertifikat.",
+      "description": "Satu aplikasi terpadu bagi panitia untuk mengelola peserta, sesi, pemindaian QR cepat, sinkronisasi Google Sheets, laporan presensi real-time, dan penerbitan sertifikat otomatis berbasis Supabase.",
+      "tech": ["TypeScript", "PWA", "Supabase", "QR Scanner"],
+      "liveUrl": "https://pkkmb-umri-oneqr.vercel.app",
+      "repoUrl": "https://github.com/Ilmialfa/pkkmb-umri-oneqr",
+      "color": "#34d399",
+      "featured": false
+    },
+    {
+      "id": "rapiin-berkas",
+      "title": "RapiinBerkas",
+      "category": "Local-First PDF",
+      "year": "2026",
+      "summary": "Alat pengolah PDF gratis 100% di browser: gabung, pisah, putar & konversi gambar ke PDF F4.",
+      "description": "Dirancang untuk kebutuhan administrasi kampus dan kantor agar dokumen tidak pernah keluar dari laptop: gabung beberapa PDF/gambar dengan ukuran F4 seragam, PDF ke JPG, orientasi otomatis, dan penyimpanan langsung.",
+      "tech": ["TypeScript", "Client-Side PDF", "Privacy-First"],
+      "liveUrl": "https://rapiin-berkas.vercel.app",
+      "repoUrl": "https://github.com/Ilmialfa/rapiin-berkas",
+      "color": "#60a5fa",
+      "featured": false
+    },
+    {
+      "id": "website-umco",
+      "title": "Website UM.CO House",
+      "category": "Full-Stack Web",
+      "year": "2026",
+      "summary": "Website resmi & sistem reservasi meja 5 langkah + pre-order menu untuk UM.CO House UMRI.",
+      "description": "Dibangun dengan Laravel 13, Filament 4, Livewire 4, Tailwind CSS 4, dan GSAP + Lenis. Mencakup katalog menu, nota sementara, cek kapasitas slot per jam, serta karcis status reservasi.",
+      "tech": ["Laravel 13", "Filament 4", "Livewire 4", "GSAP"],
+      "liveUrl": "",
+      "repoUrl": "https://github.com/Ilmialfa/website-umco",
+      "color": "#fb7185",
+      "featured": false
+    },
+    {
+      "id": "website-batik-kkn",
+      "title": "Website Batik KKN UMRI",
+      "category": "Heritage & E-Commerce",
+      "year": "2026",
+      "summary": "Digitalisasi motif batik & platform e-commerce UMKM pengrajin binaan KKN UMRI.",
+      "description": "Monolit modern Laravel 12 + Inertia React dengan Filament PHP backoffice untuk mengarsipkan filosofi motif batik lokal serta membuka kanal penjualan langsung bagi pengrajin binaan.",
+      "tech": ["Laravel 12", "Inertia React", "Filament PHP", "MySQL"],
+      "liveUrl": "",
+      "repoUrl": "https://github.com/Ilmialfa/website-batik-kkn",
+      "color": "#d97706",
+      "featured": false
+    },
+    {
+      "id": "toko-putera-kembar",
+      "title": "Toko Putera Kembar POS",
+      "category": "Retail POS",
+      "year": "2026",
+      "summary": "Sistem kasir Point of Sale, pelacakan stok real-time & RBAC multi-peran berbasis Laravel 12.",
+      "description": "Mengamankan transaksi ritel dengan proteksi transaksional database, audit stok menipis real-time, pencadangan otomatis, serta isolasi hak akses Owner, Kasir, dan Gudang memakai Spatie RBAC.",
+      "tech": ["Laravel 12", "Inertia React", "Spatie RBAC", "MySQL"],
+      "liveUrl": "",
+      "repoUrl": "https://github.com/Ilmialfa/toko-putera-kembar",
+      "color": "#2dd4bf",
+      "featured": false
+    },
+    {
+      "id": "skripsi-alzheimer",
+      "title": "Riset Skripsi: Deteksi Alzheimer",
+      "category": "AI Research (TeX)",
+      "year": "2026",
+      "summary": "Proposal skripsi deteksi dini Alzheimer berbasis suara dengan fusi fitur emotion2vec+ dan eGeMAPS.",
+      "description": "Dokumen riset akademik M. Ilmi Alfaridzi (230401368) meliputi matriks pemetaan literatur dan rancangan arsitektur fusi representasi vokal emotion2vec+ dengan fitur akustik eGeMAPS.",
+      "tech": ["LaTeX", "emotion2vec+", "eGeMAPS", "Speech AI"],
+      "liveUrl": "",
+      "repoUrl": "https://github.com/Ilmialfa/skripsi-alzheimer-emotion2vec-egemaps",
+      "color": "#e879f9",
       "featured": false
     }
   ],
   "experiences": [
     {
       "id": "exp-1",
-      "role": "Senior Creative Frontend Engineer",
-      "organization": "Studio Pelayaran Digital",
-      "location": "Yogyakarta (Remote)",
-      "period": "2024 – Sekarang",
-      "description": "Memimpin pengembangan situs interaktif 3D, kampanye produk berbasis WebGL, dan arsitektur frontend berkecepatan tinggi dengan Astro & GSAP.",
+      "role": "Koordinator Lapangan",
+      "organization": "Program Mahasiswa Berdampak",
+      "location": "Kabupaten Agam, Sumatera Barat",
+      "period": "Januari – Februari 2026",
+      "description": "Mengoordinasikan pelaksanaan program pemberdayaan dan kemandirian pangan berbasis hidroponik bagi masyarakat terdampak bencana di Kabupaten Agam, Sumatera Barat.",
       "highlights": [
-        "Meningkatkan skor Core Web Vitals klien hingga rata-rata 97/100.",
-        "Merancang pipeline instancing Three.js yang memangkas waktu muat aset 68%.",
-        "Membimbing tim 4 frontend developer dalam praktik animasi dan aksesibilitas."
+        "Mengoordinasikan pelaksanaan program pemberdayaan dan kemandirian pangan berbasis hidroponik bagi masyarakat terdampak bencana.",
+        "Memimpin koordinasi tim lapangan, pembagian tugas, serta memastikan seluruh rangkaian kegiatan berjalan sesuai rencana.",
+        "Menjalin komunikasi dengan masyarakat, pemerintah setempat, dan mitra pelaksana untuk mendukung keberhasilan program."
       ]
     },
     {
       "id": "exp-2",
-      "role": "Frontend Developer",
-      "organization": "Bahari Tech Solutions",
-      "location": "Jakarta",
-      "period": "2022 – 2024",
-      "description": "Membangun dashboard pemantauan logistik maritim, peta pelayaran real-time, serta sistem desain komponen lintas tim.",
+      "role": "Kreatif Promosi",
+      "organization": "Program Studi Teknik Informatika UMRI",
+      "location": "Pekanbaru, Riau",
+      "period": "Januari 2024 – Sekarang",
+      "description": "Merancang konsep dan materi promosi Program Studi Teknik Informatika melalui media digital dan kegiatan promosi.",
       "highlights": [
-        "Menyusun library 45+ komponen UI terdokumentasi dan teruji otomatis.",
-        "Mengurangi beban bundle JavaScript awal sebesar 42% lewat code splitting.",
-        "Berkolaborasi erat dengan desainer produk dalam prototyping interaktif."
+        "Merancang konsep dan materi promosi Program Studi Teknik Informatika melalui media digital dan kegiatan promosi.",
+        "Berkolaborasi dengan dosen dan tim promosi dalam pembuatan konten kreatif untuk meningkatkan citra dan daya tarik program studi.",
+        "Mendukung pelaksanaan kegiatan promosi kepada calon mahasiswa melalui publikasi dan dokumentasi."
       ]
     },
     {
       "id": "exp-3",
-      "role": "Web Developer Intern & Asisten Lab",
-      "organization": "Lab Multimedia & Grafika Komputer",
-      "location": "Yogyakarta",
-      "period": "2021 – 2022",
-      "description": "Mendampingi praktikum pemrograman web, pengantar grafika 3D, serta membantu riset visualisasi data berbasis browser.",
+      "role": "Chief Operating Officer (COO)",
+      "organization": "KaryaKita",
+      "location": "Pekanbaru, Riau",
+      "period": "Mei 2025 – Sekarang",
+      "description": "Bertanggung jawab atas keseluruhan operasional platform digital KaryaKita, pengelolaan produk, dan pengembangan bisnis berbasis riset kebutuhan pengguna.",
       "highlights": [
-        "Membantu lebih dari 120 mahasiswa memahami dasar shader dan matriks 3D.",
-        "Mengembangkan portal repositori tugas dan showcase karya akhir angkatan."
+        "Menulis proposal pengajuan P2MW dengan berlandaskan hasil analisis kebutuhan serta problem solution fit.",
+        "Bertanggung jawab atas keseluruhan operasional platform digital KaryaKita, mencakup customer experience (CX), alur layanan pengguna, dan keberlanjutan produk.",
+        "Menyusun dan mengimplementasikan Standard Operating Procedure (SOP) operasional platform."
       ]
+    },
+    {
+      "id": "exp-4",
+      "role": "Ketua Bidang Sosial Pemberdayaan Masyarakat",
+      "organization": "PK IMM Buya Hamka",
+      "location": "Pekanbaru, Riau",
+      "period": "Januari 2024 – Sekarang",
+      "description": "Menggerakkan kolaborasi lintas kampus dan aksi kemanusiaan serta pemberdayaan masyarakat di lingkungan Ikatan Mahasiswa Muhammadiyah.",
+      "highlights": [
+        "Melakukan kolaborasi dengan pihak PK IMM FAI Universitas Ahmad Dahlan untuk mengimplementasikan program-program sosial dan pemberdayaan masyarakat.",
+        "Terjun langsung pada aksi galang dana sebagai bentuk kepedulian terhadap saudara-saudara di Palestina.",
+        "Aktif berpartisipasi dalam kegiatan yang dibuat oleh Ikatan Mahasiswa Muhammadiyah."
+      ]
+    },
+    {
+      "id": "exp-5",
+      "role": "Ketua Koordinator Fasilitator",
+      "organization": "Forum Anak Sungai Apit",
+      "location": "Kecamatan Sungai Apit, Siak",
+      "period": "Februari 2024 – Sekarang",
+      "description": "Mendampingi pengurus Forum Anak dalam penyusunan program kerja, pelatihan kepemimpinan, dan penyaluran aspirasi anak di Musrenbang.",
+      "highlights": [
+        "Mengkoordinasi tim fasilitator dalam mendampingi Forum Anak untuk menyusun program kerja yang selaras dengan kebutuhan anak.",
+        "Memfasilitasi peningkatan kapasitas pengurus melalui pelatihan kepemimpinan dan manajemen organisasi.",
+        "Menginisiasi program pendampingan berkelanjutan agar aspirasi Forum Anak tersalurkan dalam Musrenbang tingkat desa hingga kabupaten."
+      ]
+    },
+    {
+      "id": "exp-6",
+      "role": "Ketua Bidang Puisi",
+      "organization": "Komunitas Literasi Ukiran Aksara",
+      "location": "Kabupaten Siak, Riau",
+      "period": "Juni 2022 – Sekarang",
+      "description": "Menggerakkan literasi pelajar, peluncuran buku karya guru dan siswa, serta penerbitan antologi puisi dan pembinaan lomba sastra.",
+      "highlights": [
+        "Menginisiasi kegiatan sosialisasi literasi untuk meningkatkan minat baca siswa di SMA se-Kabupaten Siak.",
+        "Membuat acara launching puluhan buku karya guru dan siswa yang dihadiri oleh gubernur Riau.",
+        "Terlibat dalam penerbitan dua buku antologi puisi dan aktif mengikuti lomba cipta dan baca puisi, berbalas pantun, pidato dan Syarhil Quran."
+      ]
+    },
+    {
+      "id": "exp-7",
+      "role": "Ketua Umum",
+      "organization": "Forum Anak Sungai Apit",
+      "location": "Kabupaten Siak, Riau",
+      "period": "Juni 2021 – Februari 2024",
+      "description": "Memimpin advokasi suara anak di tingkat desa hingga kabupaten serta menginisiasi kampanye anti-stunting dan anti-rokok.",
+      "highlights": [
+        "Aktif membawa aspirasi anak dalam Musrenbang desa Kayu Ara Permai, Kelurahan/Kecamatan Sungai Apit, dan Rakor Kabupaten Siak.",
+        "Mempelopori sosialisasi cegah stunting di TK Harapan Kita.",
+        "Menyukseskan promosi kegiatan di tiga SMA sekaligus sosialisasi bahaya rokok dan kaitannya dengan long covid.",
+        "Memeriahkan peringatan Hari Anak Nasional dengan lomba mewarnai, menyanyi, dan senam sehat."
+      ]
+    },
+    {
+      "id": "exp-8",
+      "role": "Ketua Umum",
+      "organization": "Sanggar Seni Kuala Siak",
+      "location": "Sungai Apit, Siak",
+      "period": "Agustus 2020 – September 2023",
+      "description": "Mengorganisir pameran seni, pementasan budaya klasik bulanan SALEMBO, dan pengiriman talent ke tingkat kabupaten hingga nasional.",
+      "highlights": [
+        "Mengadakan pameran seni dari barang bekas di SMAN 1 Sungai Apit.",
+        "Aktif berpartisipasi dalam acara SALEMBO (pementasan kesenian klasik bulanan di Sungai Apit).",
+        "Menginisiasi dan mengorganisir talent organisasi untuk acara tingkat kecamatan dan kabupaten.",
+        "Aktif mengikuti perlombaan di tingkat Kabupaten, Provinsi, dan Nasional."
+      ]
+    },
+    {
+      "id": "exp-9",
+      "role": "Ketua Promotor Kesehatan Sungai Apit 2023/2024",
+      "organization": "Promotor Kesehatan Sungai Apit",
+      "location": "Sungai Apit, Siak",
+      "period": "Agustus 2022 – Agustus 2023",
+      "description": "Memimpin kampanye kesehatan remaja anti-rokok dan anti-narkotika bekerja sama dengan Puskesmas Sungai Apit.",
+      "highlights": [
+        "Aktif mempromosikan kesehatan dan sosialisasi anti rokok dan narkotika.",
+        "Menjalin kerja sama dengan pihak puskesmas Sungai Apit agar promosi kesehatan dapat dilakukan sesering mungkin."
+      ]
+    }
+  ],
+  "committees": [
+    { "id": "com-1", "year": "2026", "event": "Riau Greenpreuner Awards 2026 - PT Pertamina Hulu Rokan (PHR)", "role": "Penyelenggara Teknis; Moderator dan Master of Ceremony (MC)" },
+    { "id": "com-2", "year": "2026", "event": "Academic Sharing Session Universiti Malaysia Terengganu (UMT)", "role": "MC; Divisi Acara" },
+    { "id": "com-3", "year": "2026", "event": "Kuliah Umum dan Kompetisi Debat Hukum UMRI 2026", "role": "MC; Moderator" },
+    { "id": "com-4", "year": "2026", "event": "Lomba Kompetensi Siswa (LKS) Kemendikdasmen Tingkat Provinsi Riau", "role": "Penanggung Jawab Lomba Network Cabling; Divisi Acara dan Moderator" },
+    { "id": "com-5", "year": "2026", "event": "Fasilkom Peduli BEM Fasilkom UMRI", "role": "Ketua Divisi Acara; MC Keeper" },
+    { "id": "com-6", "year": "2026", "event": "Wisuda Tahfiz SD 5 Muhammadiyah Pekanbaru", "role": "MC; Koordinator" },
+    { "id": "com-7", "year": "2026", "event": "Kemah Akrab Teknik Informatika (KATIF) 2026", "role": "Ketua Divisi Acara; MC Keeper" },
+    { "id": "com-8", "year": "2026", "event": "Puncak Milad UMRI Ke-18", "role": "Divisi Acara; MC" },
+    { "id": "com-9", "year": "2026", "event": "UMRI Press", "role": "Divisi Acara; MC" },
+    { "id": "com-10", "year": "2026", "event": "Pelantikan IMM Cabang Kota Pekanbaru", "role": "Divisi Acara; MC" },
+    { "id": "com-11", "year": "2025", "event": "Pengabdian Masyarakat Desa Wisata Pertamina dan Universitas Muhammadiyah Riau", "role": "MC; Divisi Acara" },
+    { "id": "com-12", "year": "2025", "event": "Penganugrahan Duta Kampus Universitas Muhammadiyah Riau", "role": "Divisi Acara; MC Keeper" },
+    { "id": "com-13", "year": "2025", "event": "Wisuda ke-28, 29 dan 30 Universitas Muhammadiyah Riau", "role": "Divisi Acara; MC" },
+    { "id": "com-14", "year": "2024", "event": "Hari Anak Nasional Kabupaten Siak", "role": "Divisi Acara; Time Keeper" },
+    { "id": "com-15", "year": "2024", "event": "Pelantikan dan Rakernas Perhimpunan Mahasiswa Informatika Dan Komputer Nasional Ke-VIII", "role": "Divisi Acara; Penanggung Jawab Lomba Web Development" },
+    { "id": "com-16", "year": "2024", "event": "Yudisium Sarjana Ke-27 Fakultas Ilmu Komputer Tahun Akademik Genap 2023/2024", "role": "Divisi Acara; MC" },
+    { "id": "com-17", "year": "2024", "event": "PKKMB dan Masta Fakultas Ilmu Komputer", "role": "Divisi Acara; MC" },
+    { "id": "com-18", "year": "2024", "event": "Sambutan Mahasiswa Baru Teknik Informatika 2024 (SAMBA TIF)", "role": "Divisi Acara; MC" },
+    { "id": "com-19", "year": "2024", "event": "Yudisium Sarjana Ke-26 Fakultas Ilmu Komputer Tahun Akademik Ganjil 2023/2024", "role": "Divisi Acara; MC" },
+    { "id": "com-20", "year": "2024", "event": "Pelantikan PC IMM Kota Pekanbaru Periode 2024/2025", "role": "Divisi Acara; MC" },
+    { "id": "com-21", "year": "2024", "event": "Roadshow Program Magister Informatika Universitas Islam Indonesia (UII) Yoyakarta Di UMRI", "role": "Divisi Acara; MC" },
+    { "id": "com-22", "year": "2024", "event": "Pelantikan dan Rakerwil Perhimpunan Mahasiswa Informatika Dan Komputer Nasional Wilayah II", "role": "Divisi Acara; MC" },
+    { "id": "com-23", "year": "2024", "event": "Penyuluhan Ditlantas Polda Riau: Riau Tertib Berkeselamatan di UMRI", "role": "Divisi Acara; MC" },
+    { "id": "com-24", "year": "2024", "event": "Seminar DISKOMINTIK Riau: Tantangan Mahasiswa Menghadapi Dunia Kerja di Era Society 5.0", "role": "Divisi Acara; MC; Moderator" },
+    { "id": "com-25", "year": "2024", "event": "National Informatic Fun Competition (NIFC) 3.0 Teknik Informatika", "role": "Penanggung Jawab Lomba Web Design; MC" },
+    { "id": "com-26", "year": "2024", "event": "Seminar Nasional PERMIKOMNAS Wilayah 2: Sistem Keamanan Data di Era Digital", "role": "Divisi Acara; MC" },
+    { "id": "com-27", "year": "2024", "event": "INSPIRATIF, TIFTAR, dan Workshop Wudhu Ramadhan Teknik Informatika UMRI", "role": "Divisi Acara; MC; Moderator" },
+    { "id": "com-28", "year": "2024", "event": "Diskusi Publik Gender Kolaborasi PK IMM Buya Hamka UMRi dan PK IMM FAI UAD Yogyakarta", "role": "Divisi Acara" },
+    { "id": "com-29", "year": "2024", "event": "Pelantikan PK IMM Buya Hamka Fakultas Ilmu Komputer Periode 2023/2024", "role": "Divisi Acara" },
+    { "id": "com-30", "year": "2023", "event": "Sosialisasi dan Evaluasi Program Praktisi Mengajar Internal UMRI", "role": "Divisi Acara; MC" },
+    { "id": "com-31", "year": "2023", "event": "Musyawarah Komisariat VI (Musykom) PK IMM Buya Hamka Fakultas Ilmu Komputer", "role": "Divisi Acara" },
+    { "id": "com-32", "year": "2023", "event": "Pelantikan Himpunan Mahasiswa Teknik Informatika (HMTIF) UMRI", "role": "Divisi Acara; MC" },
+    { "id": "com-33", "year": "2023", "event": "Talkshow Bedah Film Sang Pencerah Muda (RTL)", "role": "Divisi Acara; MC" },
+    { "id": "com-34", "year": "2023", "event": "Pemuda Islam Cinta Sunnah dari Himpunan Mahasiswa Teknik Informatika UMRI", "role": "Divisi Acara; MC" },
+    { "id": "com-35", "year": "2023", "event": "Malam Keakraban Teknik Informatika Universitas Muhammadiyah Riau Angkatan 2023", "role": "Ketua Divisi Acara; MC; Moderator" }
+  ],
+  "publications": [
+    {
+      "id": "pub-1",
+      "kind": "Artikel Ilmiah",
+      "title": "Comparison of SARIMA and Prophet models for forecasting international tourist arrivals to Indonesia based on monthly time series data",
+      "venue": "Jurnal CoSciTech (Vol. 6 No. 3)",
+      "year": "2025",
+      "description": "Studi perbandingan model deret waktu SARIMA dan Prophet untuk memprediksi jumlah kedatangan wisatawan mancanegara ke Indonesia berbasis data bulanan.",
+      "url": "https://doi.org/10.37859/coscitech.v6i3.9963"
+    },
+    {
+      "id": "pub-2",
+      "kind": "Karya Tulis Ilmiah Al-Qur'an",
+      "title": "Transformasi Dakwah Digital Upaya Mencegah Sikap Ekstremisme Generasi Z",
+      "venue": "MTQ Lubuk Dalam",
+      "year": "2024",
+      "description": "Juara 1 KTIQ MTQ Lubuk Dalam 2024 — analisis strategi dakwah digital konstruktif dalam menangkal polarisasi dan ekstremisme di kalangan Generasi Z.",
+      "url": ""
+    },
+    {
+      "id": "pub-3",
+      "kind": "Karya Tulis Ilmiah Al-Qur'an",
+      "title": "Formulasi Platform Digital Berbasis Konsep Tazkiyatun Nafs Al-Ghazali Untuk Pemulihan Dan Pemberdayaan Korban Cyber Gambling",
+      "venue": "MTQ Kabupaten Siak",
+      "year": "2024",
+      "description": "Merancang konsep platform digital pemulihan psikospiritual berbasis Tazkiyatun Nafs Al-Ghazali bagi penyintas judi daring.",
+      "url": ""
+    },
+    {
+      "id": "pub-4",
+      "kind": "Karya Tulis Ilmiah Al-Qur'an",
+      "title": "Realisasi Asta Cita Ketiga melalui Optimalisasi UMKM Berprinsip Al-Falah dan Pemanfaatan Digitalisasi",
+      "venue": "MTQ Provinsi Riau",
+      "year": "2025",
+      "description": "Kajian penguatan UMKM berkelanjutan melalui prinsip Al-Falah dan akselerasi digitalisasi ekonomi umat.",
+      "url": ""
+    },
+    {
+      "id": "pub-5",
+      "kind": "Karya Tulis Ilmiah Al-Qur'an",
+      "title": "Pandangan Al-Qur'an Terhadap Konsep Berbakti Dan Eksploitasi Anak Dalam Kehidupan Berkeluarga",
+      "venue": "MTQ Provinsi Riau",
+      "year": "2025",
+      "description": "Telaah tematik Al-Qur'an mengenai batas antara bakti anak dan pencegahan eksploitasi anak dalam keluarga modern.",
+      "url": ""
+    },
+    {
+      "id": "pub-6",
+      "kind": "Buku",
+      "title": "Karangan Kecil Kita dan Kata",
+      "venue": "Antologi Puisi",
+      "year": "2023",
+      "description": "Buku antologi puisi hasil kolaborasi komunitas literasi yang merangkum refleksi generasi muda, kemanusiaan, dan tanah Melayu.",
+      "url": ""
+    },
+    {
+      "id": "pub-7",
+      "kind": "Buku",
+      "title": "Bentang Pelangi",
+      "venue": "Antologi Puisi",
+      "year": "2023",
+      "description": "Kumpulan puisi lintas suara yang menghimpun warna perjalanan, harapan, dan keseharian penulis muda.",
+      "url": ""
+    },
+    {
+      "id": "pub-8",
+      "kind": "Buku",
+      "title": "Sebuah Pesan yang Tertinggal",
+      "venue": "Antologi Cerita Pendek (Cerpen)",
+      "year": "2023",
+      "description": "Buku antologi cerita pendek yang menuturkan kisah-kisah reflektif tentang ingatan, perpisahan, dan makna kembali.",
+      "url": ""
     }
   ],
   "education": [
     {
       "id": "edu-1",
-      "institution": "Universitas Contoh Nusantara",
-      "degree": "S1 Teknik Informatika",
-      "period": "2019 – 2023",
-      "score": "IPK 3.88 / 4.00 (Cum Laude)",
-      "description": "Fokus riset pada grafika komputer berbasis web, interaksi manusia-komputer (HCI), dan optimasi performa aplikasi multimedia."
+      "institution": "Universitas Muhammadiyah Riau",
+      "degree": "Teknik Informatika",
+      "period": "2023 - Sekarang",
+      "score": "Mahasiswa Berprestasi 2025",
+      "description": "Aktif dalam rekayasa perangkat lunak, riset kecerdasan buatan suara (deteksi Alzheimer), kepanitiaan skala kampus hingga nasional, serta organisasi kemahasiswaan."
     },
     {
       "id": "edu-2",
-      "institution": "Akademi Kreatif Digital",
-      "degree": "Bootcamp Creative WebGL & Motion",
-      "period": "2023",
-      "score": "Lulusan Terbaik",
-      "description": "Program intensif shader GLSL, fisika animasi interaktif, storytelling berbasis scroll, dan optimasi GPU mobile."
+      "institution": "SMAN 1 Sungai Apit",
+      "degree": "Ilmu Pengetahuan Alam",
+      "period": "2020 – 2023",
+      "score": "Siswa Berprestasi Nasional 2022",
+      "description": "Aktif memimpin Forum Anak Sungai Apit, Sanggar Seni Kuala Siak, Komunitas Literasi Ukiran Aksara, serta berbagai perlombaan sastra dan ilmiah."
     }
   ],
   "achievements": [
-    {
-      "id": "ach-1",
-      "title": "Juara 1 Web Creative & Interactive Design",
-      "issuer": "Festival Digital Nusantara",
-      "year": "2025",
-      "level": "Nasional",
-      "description": "Meraih skor tertinggi untuk kategori penceritaan visual 3D, kelancaran performa, dan orisinalitas interaksi pengguna.",
-      "credentialUrl": "https://example.com/sertifikat/fdn-2025"
-    },
-    {
-      "id": "ach-2",
-      "title": "Honorable Mention — Creative Coding Showcase",
-      "issuer": "Asia Pacific WebGL Collective",
-      "year": "2024",
-      "level": "Internasional",
-      "description": "Diapresiasi atas efisiensi shader kaustik bawah laut dan pengalaman transisi scroll yang mulus pada perangkat seluler.",
-      "credentialUrl": "https://example.com/sertifikat/apwc-2024"
-    },
-    {
-      "id": "ach-3",
-      "title": "Finalis Terbaik Hackathon Maritim",
-      "issuer": "Komunitas Inovasi Laut Indonesia",
-      "year": "2024",
-      "level": "Nasional",
-      "description": "Membangun prototipe pemetaan sampah pesisir berbasis partisipasi warga dalam waktu 36 jam.",
-      "credentialUrl": "https://example.com/sertifikat/hack-maritim"
-    },
-    {
-      "id": "ach-4",
-      "title": "Mahasiswa Berprestasi Bidang Teknologi",
-      "issuer": "Fakultas Ilmu Komputer",
-      "year": "2023",
-      "level": "Kampus",
-      "description": "Penghargaan atas kontribusi pengembangan platform akademik open-source dan publikasi proyek grafika web.",
-      "credentialUrl": ""
-    }
+    { "id": "ach-1", "title": "Juara 2 Baca Puisi Putera Peksimida Tingkat Provinsi Riau", "issuer": "Peksimida Provinsi Riau", "year": "2026", "level": "Regional", "description": "Meraih posisi terbaik kedua kategori Baca Puisi Putera tingkat Provinsi Riau.", "credentialUrl": "" },
+    { "id": "ach-2", "title": "Juara Harapan 1 Syarhil Quran Tingkat Nasional RDK UGM", "issuer": "RDK Universitas Gadjah Mada", "year": "2026", "level": "Nasional", "description": "Finalis & Juara Harapan 1 cabang Syarhil Quran pada kompetisi nasional di UGM.", "credentialUrl": "" },
+    { "id": "ach-3", "title": "Penerima Hibah Pendanaan Program Mahasiswa Berdampak", "issuer": "Kemendikbudristek / Program Nasional", "year": "2026", "level": "Nasional", "description": "Lolos pendanaan hibah pengabdian masyarakat berbasis ketahanan pangan hidroponik.", "credentialUrl": "" },
+    { "id": "ach-4", "title": "Mahasiswa Berprestasi Universitas Muhammadiyah Riau", "issuer": "Universitas Muhammadiyah Riau", "year": "2025", "level": "Kampus", "description": "Terpilih sebagai Mahasiswa Berprestasi UMRI atas kombinasi prestasi akademik, karya, dan organisasi.", "credentialUrl": "" },
+    { "id": "ach-5", "title": "Juara 1 Nasional Pantun Berantai, Rakernas APSI-PTMA", "issuer": "APSI-PTMA", "year": "2025", "level": "Nasional", "description": "Meraih Juara 1 nasional cabang Pantun Berantai pada Rakernas APSI-PTMA 2025.", "credentialUrl": "" },
+    { "id": "ach-6", "title": "Finalis Kewirausahaan Mahasiswa Indonesia (KMI) Expo XVI", "issuer": "KMI Expo XVI", "year": "2025", "level": "Nasional", "description": "Mewakili inovasi wirausaha digital KaryaKita di panggung nasional KMI Expo XVI 2025.", "credentialUrl": "" },
+    { "id": "ach-7", "title": "Penerima Hibah Pendanaan Program Pembinaan Mahasiswa Wirausaha", "issuer": "P2MW", "year": "2025", "level": "Nasional", "description": "Proposal KaryaKita terpilih menerima hibah pendanaan wirausaha mahasiswa nasional.", "credentialUrl": "" },
+    { "id": "ach-8", "title": "Juara 1 Karya Tulis Ilmiah Al-Quran (KTIQ) pada MTQ Lubuk Dalam", "issuer": "MTQ Lubuk Dalam", "year": "2024", "level": "Regional", "description": "Meraih juara pertama melalui karya Transformasi Dakwah Digital untuk Generasi Z.", "credentialUrl": "" },
+    { "id": "ach-9", "title": "Juara 3 Syarhil Quran Fun Day With Art Tingkat Provinsi Riau", "issuer": "Fun Day With Art Riau", "year": "2023", "level": "Regional", "description": "Penghargaan juara ketiga cabang Syarhil Quran tingkat Provinsi Riau.", "credentialUrl": "" },
+    { "id": "ach-10", "title": "Juara 3 Berbalas Pantun Pajak Bertutur", "issuer": "Direktorat Jenderal Pajak", "year": "2023", "level": "Regional", "description": "Meraih juara ketiga cabang Berbalas Pantun dalam program Pajak Bertutur DJP.", "credentialUrl": "" },
+    { "id": "ach-11", "title": "Juara 3 MTQ Cabang Syarhil Qur'an Tingkat Kab. Siak (2019 & 2023)", "issuer": "MTQ Kabupaten Siak", "year": "2023", "level": "Regional", "description": "Meraih juara ketiga sebanyak dua kali pada 2019 dan 2023.", "credentialUrl": "" },
+    { "id": "ach-12", "title": "Juara Harapan 1 Festival Sastra Sungai Jantan Tingkat Umum Provinsi", "issuer": "Festival Sastra Sungai Jantan", "year": "2023", "level": "Regional", "description": "Penghargaan kategori umum tingkat Provinsi Riau.", "credentialUrl": "" },
+    { "id": "ach-13", "title": "Piagam Gubernur Provinsi Riau Sebagai Siswa Berprestasi Tingkat Nasional", "issuer": "Gubernur Provinsi Riau", "year": "2022", "level": "Nasional", "description": "Apresiasi langsung dari Gubernur Provinsi Riau atas capaian nasional.", "credentialUrl": "" },
+    { "id": "ach-14", "title": "Juara 1 Praktikum Sastra ke-30 Se-Indonesia, Cabang Tulis Puisi Nasional", "issuer": "Praktikum Sastra ke-30", "year": "2022", "level": "Nasional", "description": "Terbaik pertama kompetisi penulisan puisi tingkat nasional se-Indonesia.", "credentialUrl": "" },
+    { "id": "ach-15", "title": "Juara 1 Direktorat Jenderal Pajak, Cabang Baca dan Tulis Puisi Provinsi Riau", "issuer": "Direktorat Jenderal Pajak", "year": "2022", "level": "Regional", "description": "Juara pertama cabang baca dan tulis puisi tingkat Provinsi Riau.", "credentialUrl": "" },
+    { "id": "ach-16", "title": "Juara 2 Pidato AKMI Universitas Islam Riau Provinsi Riau", "issuer": "Universitas Islam Riau", "year": "2022", "level": "Regional", "description": "Meraih peringkat kedua lomba pidato tingkat Provinsi Riau.", "credentialUrl": "" }
   ],
   "skills": [
-    {
-      "id": "sk-1",
-      "name": "Three.js & WebGL",
-      "category": "3D & Creative",
-      "level": 94
-    },
-    {
-      "id": "sk-2",
-      "name": "GLSL Shaders",
-      "category": "3D & Creative",
-      "level": 86
-    },
-    {
-      "id": "sk-3",
-      "name": "GSAP & ScrollTrigger",
-      "category": "3D & Creative",
-      "level": 92
-    },
-    {
-      "id": "sk-4",
-      "name": "Astro",
-      "category": "Frontend",
-      "level": 93
-    },
-    {
-      "id": "sk-5",
-      "name": "TypeScript",
-      "category": "Frontend",
-      "level": 91
-    },
-    {
-      "id": "sk-6",
-      "name": "CSS & Responsive UI",
-      "category": "Frontend",
-      "level": 90
-    },
-    {
-      "id": "sk-7",
-      "name": "Node.js & REST API",
-      "category": "Backend",
-      "level": 82
-    },
-    {
-      "id": "sk-8",
-      "name": "PostgreSQL / Supabase",
-      "category": "Backend",
-      "level": 78
-    },
-    {
-      "id": "sk-9",
-      "name": "Web Audio API",
-      "category": "3D & Creative",
-      "level": 80
-    },
-    {
-      "id": "sk-10",
-      "name": "Git & CI/CD",
-      "category": "Tools",
-      "level": 87
-    }
+    { "id": "sk-1", "name": "TypeScript & Compiler Design", "category": "Frontend", "level": 94 },
+    { "id": "sk-2", "name": "Next.js 16 & React 19", "category": "Frontend", "level": 93 },
+    { "id": "sk-3", "name": "Laravel 12 / 13 & Filament", "category": "Backend", "level": 92 },
+    { "id": "sk-4", "name": "WebAssembly & Web Workers", "category": "3D & Creative", "level": 88 },
+    { "id": "sk-5", "name": "Three.js, WebGL & GSAP", "category": "3D & Creative", "level": 86 },
+    { "id": "sk-6", "name": "Algorithmic Solvers (CSP/IRR)", "category": "Tools", "level": 89 },
+    { "id": "sk-7", "name": "MySQL, SQLite & Supabase", "category": "Backend", "level": 87 },
+    { "id": "sk-8", "name": "Public Speaking, MC & Moderator", "category": "Lainnya", "level": 96 },
+    { "id": "sk-9", "name": "Leadership & Product Ops (COO)", "category": "Lainnya", "level": 94 },
+    { "id": "sk-10", "name": "Riset, Sastra & Penulisan Ilmiah", "category": "Lainnya", "level": 93 }
   ],
   "socials": [
     {
-      "id": "soc-1",
+      "id": "soc-ig",
       "platform": "instagram",
       "label": "Instagram",
-      "handle": "@arkasamudra.dev",
-      "url": "https://instagram.com/arkasamudra.dev",
+      "handle": "@ilmialfaridzi",
+      "url": "https://instagram.com/ilmialfaridzi",
       "color": "#e1306c",
       "enabled": true
     },
     {
-      "id": "soc-2",
+      "id": "soc-li",
       "platform": "linkedin",
       "label": "LinkedIn",
-      "handle": "in/arkasamudra",
-      "url": "https://linkedin.com/in/arkasamudra",
+      "handle": "M. Ilmi Alfaridzi",
+      "url": "https://www.linkedin.com/in/m-ilmi-alfaridzi-7a5a02293/",
       "color": "#0a66c2",
       "enabled": true
     },
     {
-      "id": "soc-3",
+      "id": "soc-gh",
       "platform": "github",
       "label": "GitHub",
-      "handle": "@arkasamudra",
-      "url": "https://github.com/arkasamudra",
+      "handle": "@Ilmialfa",
+      "url": "https://github.com/Ilmialfa",
       "color": "#cbd5e1",
       "enabled": true
     },
     {
-      "id": "soc-4",
+      "id": "soc-wa",
+      "platform": "whatsapp",
+      "label": "WhatsApp",
+      "handle": "0822-4800-1571",
+      "url": "https://wa.me/6282248001571",
+      "color": "#25d366",
+      "enabled": true
+    },
+    {
+      "id": "soc-em",
       "platform": "email",
       "label": "Email",
-      "handle": "halo@arkasamudra.example",
-      "url": "mailto:halo@arkasamudra.example",
+      "handle": "Alfaridziilmi@gmail.com",
+      "url": "mailto:Alfaridziilmi@gmail.com",
       "color": "#38bdf8",
-      "enabled": true
-    },
-    {
-      "id": "soc-5",
-      "platform": "youtube",
-      "label": "YouTube",
-      "handle": "@ArkaSamudraLab",
-      "url": "https://youtube.com/@ArkaSamudraLab",
-      "color": "#ef4444",
-      "enabled": true
-    },
-    {
-      "id": "soc-6",
-      "platform": "x",
-      "label": "X / Twitter",
-      "handle": "@arkasamudra",
-      "url": "https://x.com/arkasamudra",
-      "color": "#94a3b8",
       "enabled": true
     }
   ],

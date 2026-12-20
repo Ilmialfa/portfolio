@@ -4,111 +4,349 @@ import type {
   PortfolioData,
   ProjectItem,
   ExperienceItem,
+  CommitteeItem,
+  PublicationItem,
   EducationItem,
   AchievementItem,
   SkillItem,
   SocialItem,
   FishPalette,
+  FishSpeciesSpec,
+  VisitorFishSave,
+  ZoneId,
 } from './types';
 
-export const STORAGE_KEY = 'ocean_portfolio_data_v1';
+export const STORAGE_KEY = 'ocean_portfolio_data_v2';
+export const VISITOR_PROFILES_KEY = 'ocean_visitor_fishes_v1';
+export const ACTIVE_VISITOR_KEY = 'ocean_active_visitor_wa_v1';
+
+export const FISH_SPECIES: FishSpeciesSpec[] = [
+  {
+    id: 'clownfish',
+    level: 1,
+    name: 'Ikan Badut',
+    englishName: 'Clownfish',
+    xpRequired: 0,
+    speedMul: 1.0,
+    turnMul: 1.08,
+    jumpMul: 1.0,
+    radius: 0.72,
+    scale: 1.0,
+    predatorImmune: false,
+    stingResist: 0,
+    accent: '#fb923c',
+    tagline: 'Lincah & gesit untuk menyusuri celah karang!',
+  },
+  {
+    id: 'butterfly',
+    level: 2,
+    name: 'Ikan Kepe Emas',
+    englishName: 'Golden Butterflyfish',
+    xpRequired: 45,
+    speedMul: 1.12,
+    turnMul: 1.16,
+    jumpMul: 1.08,
+    radius: 0.84,
+    scale: 1.18,
+    predatorImmune: false,
+    stingResist: 0.15,
+    accent: '#facc15',
+    tagline: 'Sirip pita elegan yang menari cepat di laguna.',
+  },
+  {
+    id: 'manta',
+    level: 3,
+    name: 'Pari Manta',
+    englishName: 'Manta Ray',
+    xpRequired: 120,
+    speedMul: 1.24,
+    turnMul: 0.96,
+    jumpMul: 1.18,
+    radius: 1.38,
+    scale: 1.12,
+    predatorImmune: false,
+    stingResist: 0.35,
+    accent: '#38bdf8',
+    tagline: 'Melayang lebar menyusuri arus laut lepas.',
+  },
+  {
+    id: 'turtle',
+    level: 4,
+    name: 'Penyu Hijau',
+    englishName: 'Green Sea Turtle',
+    xpRequired: 230,
+    speedMul: 1.08,
+    turnMul: 0.92,
+    jumpMul: 0.95,
+    radius: 1.26,
+    scale: 1.25,
+    predatorImmune: false,
+    stingResist: 0.72,
+    accent: '#4ade80',
+    tagline: 'Tempurung kokoh tahan sengatan ubur-ubur!',
+  },
+  {
+    id: 'dolphin',
+    level: 5,
+    name: 'Lumba-lumba',
+    englishName: 'Bottlenose Dolphin',
+    xpRequired: 370,
+    speedMul: 1.42,
+    turnMul: 1.15,
+    jumpMul: 1.48,
+    radius: 1.32,
+    scale: 1.35,
+    predatorImmune: true,
+    stingResist: 0.55,
+    accent: '#67e8f9',
+    tagline: 'Pelompat tinggi — predator karang mulai menghindar!',
+  },
+  {
+    id: 'shark',
+    level: 6,
+    name: 'Hiu Karang',
+    englishName: 'Reef Shark',
+    xpRequired: 560,
+    speedMul: 1.52,
+    turnMul: 1.04,
+    jumpMul: 1.28,
+    radius: 1.58,
+    scale: 1.48,
+    predatorImmune: true,
+    stingResist: 0.68,
+    accent: '#94a3b8',
+    tagline: 'Predator puncak laguna — hiu liar gentar!',
+  },
+  {
+    id: 'orca',
+    level: 7,
+    name: 'Paus Pembunuh (Orca)',
+    englishName: 'Orca',
+    xpRequired: 800,
+    speedMul: 1.58,
+    turnMul: 0.92,
+    jumpMul: 1.35,
+    radius: 1.98,
+    scale: 1.65,
+    predatorImmune: true,
+    stingResist: 0.85,
+    accent: '#e2e8f0',
+    tagline: 'Penguasa samudra berwibawa tinggi.',
+  },
+  {
+    id: 'whale',
+    level: 8,
+    name: 'Paus Biru',
+    englishName: 'Blue Whale',
+    xpRequired: 1100,
+    speedMul: 1.46,
+    turnMul: 0.72,
+    jumpMul: 1.22,
+    radius: 2.75,
+    scale: 1.95,
+    predatorImmune: true,
+    stingResist: 1.0,
+    accent: '#60a5fa',
+    tagline: 'Raksasa legendaris samudra — kebal segalanya!',
+  },
+];
+
+export function getSpeciesForXp(xp: number): FishSpeciesSpec {
+  let current = FISH_SPECIES[0];
+  for (const sp of FISH_SPECIES) {
+    if (xp >= sp.xpRequired) current = sp;
+  }
+  return current;
+}
+
+export function getNextSpecies(xp: number): FishSpeciesSpec | null {
+  for (const sp of FISH_SPECIES) {
+    if (xp < sp.xpRequired) return sp;
+  }
+  return null;
+}
+
+export function normalizeWhatsapp(raw: string): string {
+  const digits = raw.replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('0')) return '62' + digits.slice(1);
+  if (digits.startsWith('8')) return '62' + digits;
+  return digits;
+}
+
+export function loadAllVisitorProfiles(): Record<string, VisitorFishSave> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(VISITOR_PROFILES_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, VisitorFishSave>;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export function loadVisitorProfile(whatsapp?: string): VisitorFishSave | null {
+  if (typeof window === 'undefined') return null;
+  const all = loadAllVisitorProfiles();
+  const key = whatsapp ? normalizeWhatsapp(whatsapp) : window.localStorage.getItem(ACTIVE_VISITOR_KEY) || '';
+  if (!key) return null;
+  return all[key] || null;
+}
+
+export function saveVisitorProfile(save: VisitorFishSave): VisitorFishSave | null {
+  if (typeof window === 'undefined') return null;
+  const key = normalizeWhatsapp(save.whatsapp);
+  const cleanName = save.name.trim().slice(0, 40);
+  if (!key || key.length < 8 || !cleanName) return null;
+  const all = loadAllVisitorProfiles();
+  const normalized: VisitorFishSave = {
+    ...save,
+    name: cleanName,
+    whatsapp: key,
+    xp: Math.max(0, Math.round(save.xp)),
+    coins: Math.max(0, Math.round(save.coins)),
+    speciesId: getSpeciesForXp(save.xp).id,
+    updatedAt: new Date().toISOString(),
+  };
+  all[key] = normalized;
+  window.localStorage.setItem(VISITOR_PROFILES_KEY, JSON.stringify(all));
+  window.localStorage.setItem(ACTIVE_VISITOR_KEY, key);
+  return normalized;
+}
 
 export const OCEAN_ZONES: OceanZone[] = [
   {
     id: 'pier',
     label: 'Dermaga Kayu',
     shortLabel: 'Dermaga',
-    subtitle: 'Titik jatuh dari jembatan kayu & si Oyen',
-    x: -4,
-    y: -4.5,
-    z: -2,
+    subtitle: 'Titik awal bersama si Oyen & perahu',
+    x: -2,
+    y: -3.2,
+    z: 0,
     color: '#fb923c',
     icon: 'anchor',
-    radius: 13,
+    radius: 16,
+  },
+  {
+    id: 'beach',
+    label: 'Pantai Berombak',
+    shortLabel: 'Pantai',
+    subtitle: 'Pesisir dangkal landai & mercusuar',
+    x: 34,
+    y: 0.2,
+    z: 10,
+    color: '#fde047',
+    icon: 'sun',
+    radius: 26,
   },
   {
     id: 'profile',
     label: 'Gerbang Profil',
     shortLabel: 'Profil',
-    subtitle: 'Tentang saya & cerita perjalanan',
-    x: 0,
-    y: -8.5,
-    z: -24,
+    subtitle: 'Kerang mutiara M. Ilmi Alfaridzi',
+    x: -2,
+    y: -8.0,
+    z: -28,
     color: '#38bdf8',
     icon: 'user',
-    radius: 16,
+    radius: 20,
   },
   {
     id: 'projects',
-    label: 'Taman Proyek',
+    label: 'Teluk Bangkai Kapal',
     shortLabel: 'Proyek',
-    subtitle: 'Bangkai kapal & galeri karya interaktif',
-    x: -44,
-    y: -12.5,
-    z: -34,
+    subtitle: '17 karya nyata di sekitar kapal tenggelam',
+    x: -58,
+    y: -12.0,
+    z: -38,
     color: '#2dd4bf',
     icon: 'briefcase',
-    radius: 32,
+    radius: 42,
   },
   {
     id: 'achievements',
-    label: 'Terumbu Prestasi',
+    label: 'Ceruk Kristal Prestasi',
     shortLabel: 'Prestasi',
-    subtitle: 'Gua kristal penghargaan & sertifikasi',
-    x: 44,
-    y: -13.5,
-    z: -30,
+    subtitle: '16 penghargaan daerah hingga nasional',
+    x: 58,
+    y: -13.0,
+    z: -42,
     color: '#fbbf24',
     icon: 'trophy',
-    radius: 30,
+    radius: 38,
   },
   {
     id: 'experiences',
-    label: 'Hutan Pengalaman',
+    label: 'Hutan Kelp Pengalaman',
     shortLabel: 'Pengalaman',
-    subtitle: 'Hutan kelp raksasa & rekam jejak karier',
-    x: -50,
-    y: -14.5,
-    z: 22,
+    subtitle: '9 peran kepemimpinan & 35 kepanitiaan',
+    x: -66,
+    y: -14.0,
+    z: 30,
     color: '#4ade80',
     icon: 'compass',
-    radius: 30,
+    radius: 40,
   },
   {
     id: 'education',
     label: 'Reruntuhan Pendidikan',
     shortLabel: 'Pendidikan',
-    subtitle: 'Pilar marmer & fondasi keilmuan',
-    x: 48,
-    y: -15.5,
-    z: 26,
+    subtitle: 'UMRI & SMAN 1 Sungai Apit',
+    x: 72,
+    y: -14.0,
+    z: 46,
     color: '#a78bfa',
     icon: 'graduation',
-    radius: 30,
+    radius: 34,
   },
   {
     id: 'socials',
     label: 'Teluk Sosial',
     shortLabel: 'Sosial',
-    subtitle: 'Instagram, LinkedIn, GitHub & kontak',
-    x: -2,
-    y: -7.5,
-    z: 52,
+    subtitle: 'Instagram, LinkedIn, GitHub, WA & Email',
+    x: -6,
+    y: -6.0,
+    z: 68,
     color: '#f472b6',
     icon: 'share',
-    radius: 27,
+    radius: 32,
+  },
+  {
+    id: 'publications',
+    label: 'Arus Publikasi',
+    shortLabel: 'Publikasi',
+    subtitle: 'Ikan pari & lanternfish pembawa jurnal & buku',
+    x: 0,
+    y: -15.0,
+    z: -62,
+    color: '#67e8f9',
+    icon: 'book',
+    radius: 32,
   },
   {
     id: 'skills',
-    label: 'Palung Keahlian',
-    shortLabel: 'Keahlian',
-    subtitle: 'Palung bioluminesens teknologi & stack',
+    label: 'Palung Dalam',
+    shortLabel: 'Palung',
+    subtitle: 'Laut dalam gelap bioluminesens & keahlian',
     x: 0,
-    y: -27,
-    z: -78,
+    y: -31.0,
+    z: -102,
     color: '#22d3ee',
     icon: 'sparkles',
-    radius: 36,
+    radius: 44,
+  },
+  {
+    id: 'cave',
+    label: 'Goa Bawah Laut',
+    shortLabel: 'Goa',
+    subtitle: 'Dunia rahasia di ujung pusaran badai!',
+    x: 132,
+    y: -18.0,
+    z: -108,
+    color: '#f472b6',
+    icon: 'moon',
+    radius: 34,
   },
 ];
 
@@ -174,6 +412,31 @@ function normalizeExperience(e: Partial<ExperienceItem>, idx: number): Experienc
   };
 }
 
+function normalizeCommittee(c: Partial<CommitteeItem>, idx: number): CommitteeItem {
+  return {
+    id: asString(c.id, `com-${idx + 1}`),
+    year: asString(c.year, ''),
+    event: asString(c.event, ''),
+    role: asString(c.role, ''),
+  };
+}
+
+function normalizePublication(p: Partial<PublicationItem>, idx: number): PublicationItem {
+  const validKinds = ['Artikel Ilmiah', "Karya Tulis Ilmiah Al-Qur'an", 'Buku'] as const;
+  const kind = validKinds.includes(p.kind as (typeof validKinds)[number])
+    ? (p.kind as PublicationItem['kind'])
+    : 'Artikel Ilmiah';
+  return {
+    id: asString(p.id, `pub-${idx + 1}`),
+    kind,
+    title: asString(p.title, ''),
+    venue: asString(p.venue, ''),
+    year: asString(p.year, ''),
+    description: asString(p.description, ''),
+    url: asString(p.url, ''),
+  };
+}
+
 function normalizeEducation(e: Partial<EducationItem>, idx: number): EducationItem {
   return {
     id: asString(e.id, `edu-${idx + 1}`),
@@ -215,7 +478,7 @@ function normalizeSkill(s: Partial<SkillItem>, idx: number): SkillItem {
 }
 
 function normalizeSocial(s: Partial<SocialItem>, idx: number): SocialItem {
-  const platforms = ['instagram', 'linkedin', 'github', 'email', 'youtube', 'x', 'tiktok', 'website'] as const;
+  const platforms = ['instagram', 'linkedin', 'github', 'email', 'whatsapp', 'youtube', 'x', 'tiktok', 'website'] as const;
   const platform = platforms.includes(s.platform as (typeof platforms)[number])
     ? (s.platform as SocialItem['platform'])
     : 'website';
@@ -249,6 +512,7 @@ export function validatePortfolioData(input: unknown): PortfolioData {
       bio: asString(rawProfile.bio, DEFAULT_PORTFOLIO.profile.bio),
       location: asString(rawProfile.location, DEFAULT_PORTFOLIO.profile.location),
       email: asString(rawProfile.email, DEFAULT_PORTFOLIO.profile.email),
+      phone: asString(rawProfile.phone, DEFAULT_PORTFOLIO.profile.phone || ''),
       availability: asString(rawProfile.availability, DEFAULT_PORTFOLIO.profile.availability),
       avatarInitials: asString(rawProfile.avatarInitials, DEFAULT_PORTFOLIO.profile.avatarInitials).slice(0, 3),
       catName: asString(rawProfile.catName, DEFAULT_PORTFOLIO.profile.catName),
@@ -256,6 +520,8 @@ export function validatePortfolioData(input: unknown): PortfolioData {
     },
     projects: asArray<Partial<ProjectItem>>(obj.projects, DEFAULT_PORTFOLIO.projects).map(normalizeProject),
     experiences: asArray<Partial<ExperienceItem>>(obj.experiences, DEFAULT_PORTFOLIO.experiences).map(normalizeExperience),
+    committees: asArray<Partial<CommitteeItem>>(obj.committees, DEFAULT_PORTFOLIO.committees).map(normalizeCommittee),
+    publications: asArray<Partial<PublicationItem>>(obj.publications, DEFAULT_PORTFOLIO.publications).map(normalizePublication),
     education: asArray<Partial<EducationItem>>(obj.education, DEFAULT_PORTFOLIO.education).map(normalizeEducation),
     achievements: asArray<Partial<AchievementItem>>(obj.achievements, DEFAULT_PORTFOLIO.achievements).map(normalizeAchievement),
     skills: asArray<Partial<SkillItem>>(obj.skills, DEFAULT_PORTFOLIO.skills).map(normalizeSkill),
@@ -344,3 +610,5 @@ export function downloadPortfolioJson(data: PortfolioData): void {
 export function makeId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
+
+export type { ZoneId };

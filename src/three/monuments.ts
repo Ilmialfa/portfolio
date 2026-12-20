@@ -1,19 +1,21 @@
 import * as THREE from 'three';
-import type { MonumentPayload, PortfolioData, SocialPlatform } from '../lib/types';
-import { seabedHeight } from './noise';
-import { createBadgeTexture, type ProceduralTexturePack } from './textures';
+import type { MonumentPayload, PortfolioData } from '../lib/types';
+import { CAVE_CENTER, CAVE_FLOOR_Y, seabedHeight, waveHeightAt } from './noise';
+import { createSocialGlyphCanvas, type ProceduralTexturePack } from './textures';
+import type { MessengerCreature } from './models/wildlife';
 
 export interface InteractiveMonument {
   id: string;
-  group: THREE.Group;
-  hitMesh: THREE.Mesh;
-  badge: THREE.Sprite;
-  baseBadgeScale: THREE.Vector2;
+  group?: THREE.Group;
+  hitMesh?: THREE.Mesh;
   worldPos: THREE.Vector3;
   baseY: number;
   label: string;
+  accent: string;
   payload: MonumentPayload;
-  spinTarget: THREE.Object3D;
+  spinTarget?: THREE.Object3D;
+  messenger?: MessengerCreature;
+  isFloatingBottle?: boolean;
   phase: number;
 }
 
@@ -21,473 +23,395 @@ export interface MonumentSystem {
   root: THREE.Group;
   items: InteractiveMonument[];
   hitMeshes: THREE.Mesh[];
-  badgeSprites: THREE.Sprite[];
-  setAboveWater: (aboveWater: boolean) => void;
-  rebuild: (data: PortfolioData) => void;
-  update: (time: number, cameraPos?: THREE.Vector3, cameraAspect?: number) => void;
+  rebuild: (data: PortfolioData, messengers: MessengerCreature[]) => void;
+  update: (time: number) => void;
   dispose: () => void;
 }
 
-export function createMonumentSystem(textures: ProceduralTexturePack, initialData: PortfolioData): MonumentSystem {
+/**
+ * Diegetic Natural Monument System!
+ * - ZERO floating text billboard walls cluttering the ocean!
+ * - ZERO ugly lamp poles standing in the sea!
+ * - Projects sit naturally inside reef alcoves/shipwreck compartments.
+ * - Socials float as sunlit glass message bottles near the shallow bay.
+ * - Publications ride directly on LIVING Manta Rays & deep-sea Lanternfish!
+ */
+export function createMonumentSystem(
+  textures: ProceduralTexturePack,
+  initialData: PortfolioData,
+  initialMessengers: MessengerCreature[]
+): MonumentSystem {
   const root = new THREE.Group();
-  root.name = 'PortfolioMonuments';
+  root.name = 'NaturalMonuments';
 
   let items: InteractiveMonument[] = [];
   let hitMeshes: THREE.Mesh[] = [];
-  const badgeSprites: THREE.Sprite[] = [];
-  let isAboveWater = true;
-  const disposableMats: THREE.Material[] = [];
-  const disposableTex: THREE.Texture[] = [];
-  const disposableGeos: THREE.BufferGeometry[] = [];
+  const dGeos: THREE.BufferGeometry[] = [];
+  const dMats: THREE.Material[] = [];
+  const dTex: THREE.Texture[] = [];
 
-  const clearCurrent = () => {
-    while (root.children.length > 0) {
-      root.remove(root.children[0]);
+  const tGeo = <T extends THREE.BufferGeometry>(g: T) => (dGeos.push(g), g);
+  const tMat = <T extends THREE.Material>(m: T) => (dMats.push(m), m);
+  const tTex = <T extends THREE.Texture>(t: T) => (dTex.push(t), t);
+
+  const clear = () => {
+    while (root.children.length > 0) root.remove(root.children[0]);
+    for (const m of items) {
+      if (m.messenger && m.hitMesh) {
+        m.messenger.group.remove(m.hitMesh);
+      }
     }
-    disposableGeos.forEach((g) => g.dispose());
-    disposableMats.forEach((m) => m.dispose());
-    disposableTex.forEach((t) => t.dispose());
-    disposableGeos.length = 0;
-    disposableMats.length = 0;
-    disposableTex.length = 0;
+    dGeos.forEach((g) => g.dispose());
+    dMats.forEach((m) => m.dispose());
+    dTex.forEach((t) => t.dispose());
+    dGeos.length = 0;
+    dMats.length = 0;
+    dTex.length = 0;
     items = [];
     hitMeshes = [];
-    badgeSprites.length = 0;
   };
 
-  const trackGeo = <T extends THREE.BufferGeometry>(g: T): T => {
-    disposableGeos.push(g);
-    return g;
-  };
-  const trackMat = <T extends THREE.Material>(m: T): T => {
-    disposableMats.push(m);
-    return m;
-  };
-  const trackTex = <T extends THREE.Texture>(t: T): T => {
-    disposableTex.push(t);
-    return t;
-  };
-
-  const addBadge = (
-    parent: THREE.Group,
-    id: string,
-    label: string,
-    accent: string,
-    sublabel: string,
-    yOffset: number,
-    scale = 1,
-    platform?: SocialPlatform
-  ): { sprite: THREE.Sprite; baseScale: THREE.Vector2 } => {
-    const tex = trackTex(createBadgeTexture(label, accent, sublabel, platform));
-    const mat = trackMat(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false, opacity: 1 }));
-    const sprite = new THREE.Sprite(mat);
-    sprite.position.set(0, yOffset, 0);
-    const sx = 6.2 * scale;
-    const sy = 1.99 * scale;
-    sprite.scale.set(sx, sy, 1);
-    sprite.renderOrder = 6; // render cleanly above water, passing fish & bowsprit (distance-faded when far)
-    sprite.userData.monumentId = id;
-    sprite.visible = !isAboveWater;
-    parent.add(sprite);
-    badgeSprites.push(sprite);
-    return { sprite, baseScale: new THREE.Vector2(sx, sy) };
-  };
-
-  const buildMonument = (
+  const addDiegeticItem = (
     id: string,
     x: number,
     y: number,
     z: number,
     accent: string,
     label: string,
-    sublabel: string,
     payload: MonumentPayload,
-    style: 'orb' | 'crystal' | 'skill' | 'lantern' | 'tablet' | 'buoy' | 'arch',
+    style: 'clam' | 'crate' | 'crystal' | 'tablet' | 'bottle' | 'ventCrystal' | 'caveStone',
     idx: number
   ) => {
     const g = new THREE.Group();
     g.position.set(x, y, z);
 
-    const accentMat = trackMat(
+    const accentMat = tMat(
       new THREE.MeshStandardMaterial({
         color: accent,
         emissive: accent,
-        emissiveIntensity: 0.62,
-        roughness: 0.2,
-        metalness: 0.3,
+        emissiveIntensity: style === 'bottle' ? 0.48 : 0.92,
+        roughness: 0.22,
+        metalness: 0.2,
       })
     );
-    const pedestalMat = trackMat(new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.68, metalness: 0.25 }));
-    const brassMat = trackMat(new THREE.MeshStandardMaterial({ color: '#d4a027', roughness: 0.3, metalness: 0.72 }));
-    const marbleMat = trackMat(new THREE.MeshStandardMaterial({ map: textures.marble, roughness: 0.68 }));
-    const shellMat = trackMat(new THREE.MeshStandardMaterial({ color: '#f1f5f9', roughness: 0.4, metalness: 0.1 }));
-
+    const stoneMat = tMat(new THREE.MeshStandardMaterial({ map: textures.marble, roughness: 0.82 }));
+    const woodMat = tMat(new THREE.MeshStandardMaterial({ map: textures.woodPlank, roughness: 0.88 }));
+    const shellMat = tMat(new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.48, side: THREE.DoubleSide }));
     const spinTarget = new THREE.Group();
-    spinTarget.position.y = 2.0;
+    spinTarget.position.y = 1.4;
     g.add(spinTarget);
 
-    // Sculpted base plinth resting on seabed for non-buoy monuments
-    if (style !== 'buoy') {
-      const floorOffset = seabedHeight(x, z) - y;
-      const colH = Math.max(1.2, Math.abs(floorOffset) + 1.0);
-      const col = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(0.42, 0.68, colH, 12)),
-        style === 'tablet' ? marbleMat : pedestalMat
-      );
-      col.position.y = -colH / 2 + 0.7;
-      g.add(col);
-      const capRing = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(0.76, 0.56, 0.28, 12)),
-        style === 'skill' ? pedestalMat : brassMat
-      );
-      capRing.position.y = 0.68;
-      g.add(capRing);
-    }
+    let hitR = 2.4;
+    let isFloatingBottle = false;
 
-    let hitGeo: THREE.BufferGeometry;
-
-    if (style === 'arch') {
-      // Giant Open Iridescent Clam & Pearl Shrine (Profile)
-      const lowerShell = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(1.65, 16, 10, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5)), shellMat);
-      lowerShell.scale.set(1.15, 0.45, 0.92);
-      lowerShell.position.y = 0.92;
-      const upperShell = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(1.58, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.45)), shellMat);
-      upperShell.scale.set(1.12, 0.52, 0.85);
-      upperShell.position.set(0, 1.55, -0.95);
-      upperShell.rotation.x = -0.95;
-      g.add(lowerShell, upperShell);
-
-      const pearl = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(1.02, 22, 18)), accentMat);
-      const compass1 = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(1.56, 0.08, 8, 32)), brassMat);
-      const compass2 = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(1.86, 0.06, 8, 32)), accentMat);
-      compass2.rotation.y = Math.PI / 2;
-      spinTarget.add(pearl, compass1, compass2);
-      hitGeo = trackGeo(new THREE.SphereGeometry(2.8, 12, 12));
-    } else if (style === 'orb') {
-      // Brass Porthole / Astrolabe Diving-Bell Frame (Projects)
-      const core = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.76, 18, 14)), accentMat);
-      const outerFrame = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(1.18, 0.14, 10, 28)), brassMat);
-      const innerRing = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.98, 0.055, 8, 24)), accentMat);
-      innerRing.rotation.x = Math.PI * 0.35;
-      for (let b = 0; b < 8; b++) {
-        const ba = (b / 8) * Math.PI * 2;
-        const rivet = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.085, 6, 6)), brassMat);
-        rivet.position.set(Math.cos(ba) * 1.18, Math.sin(ba) * 1.18, 0.11);
-        outerFrame.add(rivet);
-      }
-      spinTarget.add(core, outerFrame, innerRing);
-      hitGeo = trackGeo(new THREE.SphereGeometry(2.2, 10, 10));
+    if (style === 'clam') {
+      const mound = new THREE.Mesh(tGeo(new THREE.DodecahedronGeometry(1.75, 1)), stoneMat);
+      mound.scale.set(1.25, 0.42, 1.05);
+      mound.position.y = -0.1;
+      const lower = new THREE.Mesh(tGeo(new THREE.SphereGeometry(1.85, 16, 12, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5)), shellMat);
+      lower.scale.set(1.14, 0.52, 0.96);
+      lower.position.y = 0.72;
+      const upper = new THREE.Mesh(tGeo(new THREE.SphereGeometry(1.78, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.48)), shellMat);
+      upper.scale.set(1.12, 0.52, 0.88);
+      upper.position.set(0, 1.25, -0.95);
+      upper.rotation.x = -0.92;
+      const pearl = new THREE.Mesh(tGeo(new THREE.SphereGeometry(0.88, 18, 14)), accentMat);
+      spinTarget.position.y = 1.15;
+      spinTarget.add(pearl);
+      g.add(mound, lower, upper);
+      hitR = 3.2;
+    } else if (style === 'crate') {
+      // Natural sunken wooden cargo relic / treasure chest nestled on seabed!
+      const base = new THREE.Mesh(tGeo(new THREE.BoxGeometry(1.85, 1.15, 1.35)), woodMat);
+      base.position.y = 0.55;
+      const glowGem = new THREE.Mesh(tGeo(new THREE.OctahedronGeometry(0.58, 0)), accentMat);
+      glowGem.position.y = 0.42;
+      spinTarget.add(glowGem);
+      g.add(base);
     } else if (style === 'crystal') {
-      // Gilded Trophy Pedestal & Faceted Crown Prism (Achievements)
-      const trophy = new THREE.Mesh(trackGeo(new THREE.OctahedronGeometry(0.94, 0)), accentMat);
-      trophy.scale.set(0.82, 1.38, 0.82);
-      const crownRing = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(1.12, 0.075, 8, 24)), brassMat);
-      crownRing.rotation.x = Math.PI / 2;
-      crownRing.position.y = -0.35;
-      for (let s = 0; s < 3; s++) {
-        const sa = (s / 3) * Math.PI * 2;
-        const shard = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.22, 0.92, 5)), brassMat);
-        shard.position.set(Math.cos(sa) * 0.95, -0.3, Math.sin(sa) * 0.95);
-        shard.rotation.z = -Math.cos(sa) * 0.35;
-        shard.rotation.x = Math.sin(sa) * 0.35;
-        spinTarget.add(shard);
+      const rock = new THREE.Mesh(tGeo(new THREE.DodecahedronGeometry(1.15, 0)), stoneMat);
+      rock.scale.set(1.15, 0.65, 1.1);
+      rock.position.y = 0.35;
+      const spire = new THREE.Mesh(tGeo(new THREE.OctahedronGeometry(0.72, 0)), accentMat);
+      spire.scale.set(0.8, 1.45, 0.8);
+      spinTarget.add(spire);
+      g.add(rock);
+    } else if (style === 'tablet' || style === 'caveStone') {
+      const slab = new THREE.Mesh(tGeo(new THREE.BoxGeometry(1.65, 2.2, 0.32)), stoneMat);
+      slab.position.y = 1.15;
+      const rune = new THREE.Mesh(tGeo(new THREE.BoxGeometry(1.15, 1.55, 0.38)), accentMat);
+      rune.position.y = 1.18;
+      g.add(slab, rune);
+      hitR = 2.6;
+    } else if (style === 'bottle') {
+      // Sculpted coral-stone pedestal deeply anchored into sandy seabed so slopes never expose floating edges!
+      const plinth = new THREE.Mesh(tGeo(new THREE.BoxGeometry(2.15, 2.8, 2.15)), stoneMat);
+      plinth.position.y = -0.78;
+      const rim = new THREE.Mesh(tGeo(new THREE.BoxGeometry(2.38, 0.2, 2.38)), accentMat);
+      rim.position.y = 0.68;
+      const neck = new THREE.Mesh(tGeo(new THREE.CylinderGeometry(0.32, 0.48, 0.72, 10)), stoneMat);
+      neck.position.y = 1.05;
+      const haloRing = new THREE.Mesh(tGeo(new THREE.TorusGeometry(1.18, 0.14, 10, 24)), accentMat);
+      haloRing.position.y = 0.72;
+      const backing = new THREE.Mesh(tGeo(new THREE.CylinderGeometry(1.06, 1.06, 0.24, 24)), stoneMat);
+      backing.rotation.x = Math.PI / 2;
+      backing.position.y = 0.72;
+      spinTarget.position.y = 1.65;
+      spinTarget.add(haloRing, backing);
+      if (payload.kind === 'social') {
+        const iconTex = tTex(new THREE.CanvasTexture(createSocialGlyphCanvas(payload.data.platform, accent)));
+        iconTex.colorSpace = THREE.SRGBColorSpace;
+        const faceMat = tMat(new THREE.MeshBasicMaterial({ map: iconTex, transparent: true }));
+        const faceA = new THREE.Mesh(tGeo(new THREE.PlaneGeometry(1.88, 1.88)), faceMat);
+        faceA.position.set(0, 0.72, 0.15);
+        const faceB = new THREE.Mesh(tGeo(new THREE.PlaneGeometry(1.88, 1.88)), faceMat);
+        faceB.position.set(0, 0.72, -0.15);
+        faceB.rotation.y = Math.PI;
+        spinTarget.add(faceA, faceB);
       }
-      spinTarget.add(trophy, crownRing);
-      hitGeo = trackGeo(new THREE.SphereGeometry(2.2, 10, 10));
-    } else if (style === 'skill') {
-      // Hydrothermal Crystal Spire Cluster (Skills)
-      const ventBase = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.55, 0.86, 0.85, 8)), pedestalMat);
-      ventBase.position.y = 0.85;
-      g.add(ventBase);
-      const mainSpire = new THREE.Mesh(trackGeo(new THREE.OctahedronGeometry(0.76, 0)), accentMat);
-      mainSpire.scale.set(0.72, 1.48, 0.72);
-      const sideA = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.32, 1.25, 5)), accentMat);
-      sideA.position.set(0.42, -0.25, 0.15);
-      sideA.rotation.z = -0.38;
-      const sideB = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.28, 1.05, 5)), accentMat);
-      sideB.position.set(-0.38, -0.3, -0.18);
-      sideB.rotation.z = 0.42;
-      const dataRing = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(1.16, 0.05, 6, 24)), accentMat);
-      dataRing.rotation.x = Math.PI / 2;
-      spinTarget.add(mainSpire, sideA, sideB, dataRing);
-      hitGeo = trackGeo(new THREE.SphereGeometry(2.1, 10, 10));
-    } else if (style === 'lantern') {
-      // Carved Maritime Ship-Lantern Post (Experiences)
-      const bracket = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.18, 0.18, 1.05)), brassMat);
-      bracket.position.set(0, 1.15, 0);
-      g.add(bracket);
-      const glassCore = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.58, 0.46, 1.28, 6)), accentMat);
-      const cageCap = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.88, 0.56, 6)), brassMat);
-      cageCap.position.y = 0.9;
-      const cageBase = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.58, 0.72, 0.24, 6)), brassMat);
-      cageBase.position.y = -0.72;
-      for (let m = 0; m < 6; m++) {
-        const ma = (m / 6) * Math.PI * 2;
-        const bar = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.032, 0.032, 1.32, 5)), brassMat);
-        bar.position.set(Math.cos(ma) * 0.58, 0, Math.sin(ma) * 0.58);
-        spinTarget.add(bar);
-      }
-      spinTarget.add(glassCore, cageCap, cageBase);
-      hitGeo = trackGeo(new THREE.SphereGeometry(2.2, 10, 10));
-    } else if (style === 'tablet') {
-      // Fluted Ruin Shrine & Glowing Scroll Tablet (Education)
-      const slab = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.55, 2.05, 0.24)), marbleMat);
-      const glowInset = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.22, 1.62, 0.29)), accentMat);
-      for (const sx of [-0.95, 0.95]) {
-        const miniCol = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.14, 0.16, 2.15, 10)), marbleMat);
-        miniCol.position.set(sx, 0, 0);
-        spinTarget.add(miniCol);
-      }
-      const scrollTop = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.18, 0.18, 2.25, 10)), brassMat);
-      scrollTop.rotation.z = Math.PI / 2;
-      scrollTop.position.y = 1.08;
-      spinTarget.add(slab, glowInset, scrollTop);
-      hitGeo = trackGeo(new THREE.SphereGeometry(2.4, 10, 10));
+      g.add(plinth, rim, neck);
+      hitR = 2.8;
     } else {
-      // Nautical Lantern Buoy moored to seabed (Socials)
-      const chainLen = Math.max(1, y - seabedHeight(x, z));
-      const tether = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(0.045, 0.045, chainLen, 5)),
-        trackMat(new THREE.MeshBasicMaterial({ color: '#94a3b8', transparent: true, opacity: 0.45 }))
-      );
-      tether.position.y = -chainLen / 2 + 1.0;
-      g.add(tether);
-
-      const floatCollar = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(1.12, 0.24, 10, 24)), pedestalMat);
-      floatCollar.rotation.x = Math.PI / 2;
-      floatCollar.position.y = -0.35;
-      const body = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.54, 0.98, 1.05, 10)), accentMat);
-      const cage = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.36, 0.42, 0.72, 6)), brassMat);
-      cage.position.y = 0.78;
-      const beacon = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.34, 12, 10)), accentMat);
-      beacon.position.y = 0.85;
-      const cap = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.56, 0.36, 6)), pedestalMat);
-      cap.position.y = 1.32;
-      spinTarget.add(floatCollar, body, cage, beacon, cap);
-      hitGeo = trackGeo(new THREE.SphereGeometry(2.2, 10, 10));
+      // Abyssal hydrothermal glowing crystal cluster
+      const spire = new THREE.Mesh(tGeo(new THREE.OctahedronGeometry(0.85, 0)), accentMat);
+      spire.scale.set(0.75, 1.65, 0.75);
+      const s2 = new THREE.Mesh(tGeo(new THREE.ConeGeometry(0.35, 1.15, 5)), accentMat);
+      s2.position.set(0.5, -0.3, 0.2);
+      s2.rotation.z = -0.35;
+      spinTarget.add(spire, s2);
     }
 
-    // Soft additive halo sprite
+    // Soft subtle bloom halo (small, NOT cluttered rings!)
     const glow = new THREE.Sprite(
-      trackMat(
+      tMat(
         new THREE.SpriteMaterial({
           map: textures.glowSprite,
           color: accent,
           transparent: true,
-          opacity: 0.46,
+          opacity: style === 'caveStone' || style === 'ventCrystal' ? 0.55 : style === 'bottle' ? 0.18 : 0.32,
           depthWrite: false,
           blending: THREE.AdditiveBlending,
         })
       )
     );
-    glow.position.y = 2.0;
-    glow.scale.set(5.0, 5.0, 1);
-    glow.renderOrder = 3;
+    glow.position.y = style === 'bottle' ? 2.25 : 1.5;
+    glow.scale.set(style === 'bottle' ? 4.4 : 3.8, style === 'bottle' ? 4.4 : 3.8, 1);
     g.add(glow);
 
-    const badgeInfo = addBadge(
-      g,
-      id,
-      label,
-      accent,
-      sublabel,
-      style === 'arch' ? 4.95 : style === 'buoy' ? 4.1 : style === 'skill' ? 3.55 : 4.15,
-      style === 'buoy' ? 0.96 : style === 'skill' ? 0.92 : 1.0,
-      payload.kind === 'social' ? payload.data.platform : undefined
-    );
-
-    const hitMesh = new THREE.Mesh(hitGeo, trackMat(new THREE.MeshBasicMaterial({ visible: false })));
-    hitMesh.position.y = 2.0;
+    const hitMesh = new THREE.Mesh(tGeo(new THREE.SphereGeometry(hitR, 8, 8)), tMat(new THREE.MeshBasicMaterial({ visible: false })));
+    hitMesh.position.y = style === 'bottle' ? 2.2 : 1.4;
     hitMesh.userData.monumentId = id;
     g.add(hitMesh);
-
     root.add(g);
+    hitMeshes.push(hitMesh);
+
     items.push({
       id,
       group: g,
       hitMesh,
-      badge: badgeInfo.sprite,
-      baseBadgeScale: badgeInfo.baseScale,
-      worldPos: new THREE.Vector3(x, y + 2.0, z),
+      worldPos: new THREE.Vector3(x, y + (style === 'bottle' ? 2.2 : 1.4), z),
       baseY: y,
       label,
+      accent,
       payload,
       spinTarget,
-      phase: idx * 0.85,
+      isFloatingBottle,
+      phase: idx * 0.7,
     });
-    hitMeshes.push(hitMesh);
   };
 
-  const rebuild = (data: PortfolioData) => {
-    clearCurrent();
+  const rebuild = (data: PortfolioData, messengers: MessengerCreature[]) => {
+    clear();
     let idx = 0;
 
-    // 1. Profile Giant Clam & Pearl Shrine inside Gerbang Profil (0, -24)
-    buildMonument(
+    // 1. Profile — Giant Pearl Clam inside Gerbang Profil (-2, -28)
+    addDiegeticItem(
       'profile-main',
-      0,
-      seabedHeight(0, -24) + 1.2,
-      -24,
+      -2,
+      seabedHeight(-2, -28) + 0.5,
+      -28,
       '#38bdf8',
-      data.profile.nickname || data.profile.name,
-      data.profile.role,
+      data.profile.name,
       { kind: 'profile', data: data.profile },
-      'arch',
+      'clam',
       idx++
     );
 
-    // 2. Projects astrolabe orbs framing the Sunken Galleon in an unobstructed amphitheater facing East!
-    // (Shipwreck sits tucked back at (-53, -36), leaving all 5 project badges 100% clear of the mast & sail!)
-    const projSlots: [number, number, number][] = [
-      [-37, 2.2, -49.5],  // outer left-north
-      [-36.5, 4.4, -40.5], // mid-left flank in front of bow
-      [-43.5, 1.9, -29.0], // center-right foreground clear of mast
-      [-33.5, 4.1, -24.5], // mid-right flank
-      [-29.0, 2.2, -18.5], // outer right-south
-    ];
+    // 2. Projects (17 real GitHub repos!) arranged in a clean U-amphitheater flanking the Sunken Galleon (-62, -40)
+    // Leaves SE approach sightline (-37, -22) -> (-62, -40) completely OPEN so hull & sail stay unobstructed!
     data.projects.forEach((p, i) => {
-      let x: number;
-      let z: number;
-      let yLift: number;
-      if (i < projSlots.length && data.projects.length <= 5) {
-        [x, yLift, z] = projSlots[i];
-      } else {
-        const a = -Math.PI * 0.45 + (i / Math.max(1, data.projects.length - 1)) * Math.PI * 0.9;
-        x = -46 + Math.cos(a) * 16.5;
-        z = -34 + Math.sin(a) * 17.5;
-        yLift = i % 2 === 0 ? 1.8 : 4.2;
-      }
-      buildMonument(
+      const ring = i < 9 ? 0 : 1;
+      const rIdx = ring === 0 ? i : i - 9;
+      const rTot = ring === 0 ? Math.min(9, data.projects.length) : Math.max(1, data.projects.length - 9);
+      const ang = 1.32 + (rIdx / Math.max(1, rTot - 1)) * (Math.PI * 1.48);
+      const rad = ring === 0 ? 15.0 : 22.5;
+      const x = -62 + Math.cos(ang) * rad;
+      const z = -40 + Math.sin(ang) * rad;
+      addDiegeticItem(
         `proj-${p.id}`,
         x,
-        seabedHeight(x, z) + yLift,
+        seabedHeight(x, z) + 0.3,
         z,
         p.color || '#2dd4bf',
         p.title,
-        `${p.category} • ${p.year}`,
         { kind: 'project', data: p },
-        'orb',
+        'crate',
         idx++
       );
     });
 
-    // 3. Achievements gilded crystal trophies staged cleanly IN FRONT of the Crystal Cavern backdrop!
-    const achCount = Math.max(1, data.achievements.length);
-    data.achievements.forEach((aItem, i) => {
-      // Open arc facing West toward camera stop (22, -10.5, -30) — zero overlap with rear East crystal spires!
-      const t = achCount === 1 ? 0 : (i / (achCount - 1)) * 2 - 1;
-      const x = 40.5 + Math.abs(t) * 4.5 + (i % 2 === 0 ? -1.4 : 2.2);
-      const z = -30 + t * Math.min(13.5, achCount * 3.1);
-      const yLift = i % 2 === 0 ? 1.7 : 3.9;
-      buildMonument(
-        `ach-${aItem.id}`,
+    // 3. Achievements (16 real awards!) as glowing crystal geodes inside Ceruk Kristal (58, -42)
+    data.achievements.forEach((ac, i) => {
+      const row = i < 8 ? 0 : 1;
+      const rIdx = row === 0 ? i : i - 8;
+      const rTot = row === 0 ? Math.min(8, data.achievements.length) : Math.max(1, data.achievements.length - 8);
+      const t = rTot <= 1 ? 0 : (rIdx / (rTot - 1)) * 2 - 1;
+      const x = 52 + row * 7.5 + Math.abs(t) * 3.5;
+      const z = -42 + t * 18.0;
+      addDiegeticItem(
+        `ach-${ac.id}`,
         x,
-        seabedHeight(x, z) + yLift,
+        seabedHeight(x, z) + 0.25,
         z,
         i % 2 === 0 ? '#fbbf24' : '#38bdf8',
-        aItem.title,
-        `${aItem.level} • ${aItem.year}`,
-        { kind: 'achievement', data: aItem },
+        ac.title,
+        { kind: 'achievement', data: ac },
         'crystal',
         idx++
       );
     });
 
-    // 4. Experiences carved ship-lantern posts spaced wide inside Hutan Pengalaman clearing (-50, 22)
-    data.experiences.forEach((exp, i) => {
-      const offset = (i - (data.experiences.length - 1) / 2) * 10.6;
-      const x = -49.5 - (i % 2) * 4.2;
-      const z = 22 + offset;
-      buildMonument(
-        `exp-${exp.id}`,
+    // 4. Experiences (9 real roles!) + Dedicated 35-entry Committees Stone Tablet inside Hutan Kelp (-66, 30)
+    data.experiences.forEach((ex, i) => {
+      const col = i < 5 ? 0 : 1;
+      const rIdx = col === 0 ? i : i - 5;
+      const x = -64 - col * 9.0;
+      const z = 14 + rIdx * 8.2;
+      addDiegeticItem(
+        `exp-${ex.id}`,
         x,
-        seabedHeight(x, z) + 2.0,
+        seabedHeight(x, z) + 0.2,
         z,
         '#4ade80',
-        exp.role,
-        `${exp.organization} • ${exp.period}`,
-        { kind: 'experience', data: exp },
-        'lantern',
+        `${ex.role} — ${ex.organization}`,
+        { kind: 'experience', data: ex },
+        'tablet',
         idx++
       );
     });
+    if (data.committees && data.committees.length > 0) {
+      addDiegeticItem(
+        'committees-board',
+        -56,
+        seabedHeight(-56, 30) + 0.2,
+        30,
+        '#86efac',
+        `Kepanitiaan (${data.committees.length} Kegiatan)`,
+        { kind: 'committees', data: data.committees },
+        'tablet',
+        idx++
+      );
+    }
 
-    // 5. Education fluted scroll shrines framed cleanly in front of the Ancient Library marble colonnade (48, 26)
-    const eduCount = Math.max(1, data.education.length);
-    data.education.forEach((edu, i) => {
-      const t = eduCount === 1 ? 0 : (i / (eduCount - 1)) * 2 - 1;
-      const x = 45.5 + t * 5.2;
-      const z = 26.5 - t * 3.2;
-      buildMonument(
-        `edu-${edu.id}`,
+    // 5. Education (2 institutions) among marble ruins (72, 46) — well clear of island cliff!
+    data.education.forEach((ed, i) => {
+      const x = 67.5 + i * 9.5;
+      const z = 46 + (i % 2 === 0 ? -3.0 : 3.0);
+      addDiegeticItem(
+        `edu-${ed.id}`,
         x,
-        seabedHeight(x, z) + 1.8,
+        seabedHeight(x, z) + 0.25,
         z,
         '#a78bfa',
-        edu.degree,
-        `${edu.institution} • ${edu.period}`,
-        { kind: 'education', data: edu },
+        `${ed.degree} — ${ed.institution}`,
+        { kind: 'education', data: ed },
         'tablet',
         idx++
       );
     });
 
-    // 6. Social nautical buoys in crisp closer crescent at Teluk Sosial (-2, 52)
+    // 6. Social sculpted 3D medallions on coral-stone pedestals in open crescent bay (-6, 68)
+    // Tight 22m arc keeps ALL 5 (Instagram, LinkedIn, GitHub, WhatsApp, Email) clearly framed together!
     const activeSocials = data.socials.filter((s) => s.enabled);
-    const socCount = Math.max(1, activeSocials.length);
     activeSocials.forEach((soc, i) => {
-      const t = socCount === 1 ? 0 : (i / (socCount - 1)) * 2 - 1; // -1 .. +1
-      const x = -2 + t * Math.min(18.5, socCount * 3.25);
-      const z = 51.5 + (1 - Math.abs(t)) * 4.0;
-      const yBuoy = i % 2 === 0 ? -6.4 : -8.2;
-      buildMonument(
+      const t = activeSocials.length <= 1 ? 0 : (i / (activeSocials.length - 1)) * 2 - 1;
+      const x = -6 + t * 11.0;
+      const z = 68 - Math.abs(t) * 3.8;
+      addDiegeticItem(
         `soc-${soc.id}`,
         x,
-        yBuoy,
+        Math.min(-3.8, seabedHeight(x, z)) + 0.15,
         z,
         soc.color || '#f472b6',
-        soc.label,
-        soc.handle,
+        `${soc.label} (${soc.handle})`,
         { kind: 'social', data: soc },
-        'buoy',
+        'bottle',
         idx++
       );
     });
 
-    // 7. Skill hydrothermal crystal spires — crisp two-tier amphitheater facing South (+Z) so EVERY badge is legible!
-    const skillCount = Math.max(1, data.skills.length);
+    // 7. Skills inside deep Abyssal Trench (0, -104)
     data.skills.forEach((sk, i) => {
-      const backRow = i >= Math.ceil(skillCount / 2);
-      const rowIdx = backRow ? i - Math.ceil(skillCount / 2) : i;
-      const rowTotal = backRow ? Math.floor(skillCount / 2) : Math.ceil(skillCount / 2);
-      const t = rowTotal <= 1 ? 0 : (rowIdx / (rowTotal - 1)) * 2 - 1;
-      const x = t * (backRow ? 14.2 : 12.2);
-      const z = backRow ? -79.5 : -72.0;
-      const y = backRow ? -25.4 : -29.8;
-      const col =
-        sk.category === '3D & Creative'
-          ? '#22d3ee'
-          : sk.category === 'Frontend'
-            ? '#38bdf8'
-            : sk.category === 'Backend'
-              ? '#c084fc'
-              : '#4ade80';
-      buildMonument(
+      const back = i >= 5;
+      const rIdx = back ? i - 5 : i;
+      const t = (rIdx / 4) * 2 - 1;
+      const x = t * (back ? 16 : 13);
+      const z = back ? -108 : -96;
+      addDiegeticItem(
         `sk-${sk.id}`,
         x,
-        y,
+        seabedHeight(x, z) + 0.4,
         z,
-        col,
+        back ? '#c084fc' : '#22d3ee',
         sk.name,
-        `${sk.category} • ${sk.level}%`,
         { kind: 'skill', data: sk },
-        'skill',
+        'ventCrystal',
         idx++
       );
     });
+
+    // 8. Living Messenger Publications (Manta Rays & Deep-Sea Lanternfish — directly clickable in 3D!)
+    messengers.forEach((m, i) => {
+      const mHit = new THREE.Mesh(tGeo(new THREE.SphereGeometry(2.6, 8, 8)), tMat(new THREE.MeshBasicMaterial({ visible: false })));
+      mHit.userData.monumentId = m.id;
+      m.group.add(mHit);
+      hitMeshes.push(mHit);
+      items.push({
+        id: m.id,
+        hitMesh: mHit,
+        worldPos: m.position,
+        baseY: m.cy,
+        label: `${m.publication.kind}: ${m.publication.title}`,
+        accent: m.kind === 'lanternfish' ? '#22d3ee' : '#fde047',
+        payload: { kind: 'publication', data: m.publication },
+        messenger: m,
+        phase: i * 0.9,
+      });
+    });
+
+    // 9. Hidden Sea Cave Ancient Lore Stone (reward for reaching the cave via vortex OR tunnel!)
+    addDiegeticItem(
+      'cave-lore-secret',
+      CAVE_CENTER.x + 3,
+      CAVE_FLOOR_Y + 0.4,
+      CAVE_CENTER.z - 8,
+      '#f472b6',
+      'Prasasti Goa Rahasia',
+      {
+        kind: 'caveLore',
+        data: {
+          title: 'Prasasti Goa Bawah Laut',
+          subtitle: 'Kamu berhasil menembus pusaran badai!',
+          body: 'Tidak semua jalan berakhir di batas samudra. Goa tersembunyi ini menyimpan harta koin evolusi (+35 XP per koin) dan pintu keluar langsung ke laguna utama. Terus jelajahi hingga kamu berevolusi menjadi Paus Biru!',
+          accent: '#f472b6',
+        },
+      },
+      'caveStone',
+      idx++
+    );
   };
 
-  rebuild(initialData);
+  rebuild(initialData, initialMessengers);
 
   return {
     root,
@@ -497,52 +421,31 @@ export function createMonumentSystem(textures: ProceduralTexturePack, initialDat
     get hitMeshes() {
       return hitMeshes;
     },
-    get badgeSprites() {
-      return badgeSprites;
-    },
-    setAboveWater(aboveWater: boolean) {
-      if (isAboveWater === aboveWater) return;
-      isAboveWater = aboveWater;
-      for (const sp of badgeSprites) {
-        sp.visible = !aboveWater;
-      }
-    },
     rebuild,
-    update(time, cameraPos, cameraAspect = 1.6) {
-      // Narrow portrait phones gently scale multi-badge zones so labels never clip off screen edges,
-      // while letting the solo profile shrine badge stay larger and crisp on mobile!
-      const multiAspectClamp = cameraAspect < 0.9 ? THREE.MathUtils.clamp(cameraAspect * 1.15, 0.56, 1.0) : 1.0;
-      const soloAspectClamp = cameraAspect < 0.9 ? THREE.MathUtils.clamp(cameraAspect * 1.85, 0.85, 1.0) : 1.0;
+    update(time: number) {
       for (const m of items) {
-        m.spinTarget.rotation.y = time * 0.52 + m.phase;
-        m.group.position.y = m.baseY + Math.sin(time * 1.45 + m.phase) * 0.28;
-        m.worldPos.set(m.group.position.x, m.group.position.y + 2.0, m.group.position.z);
-
-        // Distance-based fade & subtle clamping so distant zone badges never ghost through terrain/monuments!
-        if (isAboveWater) {
-          m.badge.visible = false;
-        } else if (cameraPos) {
-          const dist = cameraPos.distanceTo(m.worldPos);
-          const alpha = THREE.MathUtils.clamp(1.0 - (dist - 36.0) / 14.0, 0, 1);
-          m.badge.visible = alpha > 0.04;
-          (m.badge.material as THREE.SpriteMaterial).opacity = alpha;
-          // Gentle distance scale prevents close badges from overflowing and keeps distant postcards readable!
-          const distMul = dist < 14
-            ? THREE.MathUtils.lerp(0.74, 1.0, Math.max(0, (dist - 6) / 8))
-            : dist > 22
-              ? THREE.MathUtils.clamp(1.0 + (dist - 22) * 0.015, 1.0, 1.24)
-              : 1.0;
-          const aspectClamp = m.id === 'profile-main' ? soloAspectClamp : multiAspectClamp;
-          const scaleMul = distMul * aspectClamp;
-          m.badge.scale.set(m.baseBadgeScale.x * scaleMul, m.baseBadgeScale.y * scaleMul, 1);
+        if (m.messenger) {
+          m.worldPos = m.messenger.position;
+          continue;
+        }
+        if (!m.group || !m.spinTarget) continue;
+        if (m.isFloatingBottle) {
+          const wy = waveHeightAt(m.group.position.x, m.group.position.z, time);
+          m.group.position.y = wy - 0.12;
+          m.spinTarget.rotation.y = time * 0.35 + m.phase;
+          m.spinTarget.rotation.z = 0.24 + Math.sin(time * 1.6 + m.phase) * 0.1;
+          m.worldPos.set(m.group.position.x, wy + 0.65, m.group.position.z);
         } else {
-          m.badge.visible = true;
-          (m.badge.material as THREE.SpriteMaterial).opacity = 1;
+          const isSocialPedestal = m.payload.kind === 'social';
+          m.spinTarget.rotation.y = isSocialPedestal ? Math.sin(time * 0.65 + m.phase) * 0.28 : time * 0.65 + m.phase;
+          const hoverBase = isSocialPedestal ? 1.65 : 1.4;
+          m.spinTarget.position.y = hoverBase + Math.sin(time * 1.5 + m.phase) * (isSocialPedestal ? 0.14 : 0.18);
+          m.worldPos.set(m.group.position.x, m.baseY + hoverBase, m.group.position.z);
         }
       }
     },
     dispose() {
-      clearCurrent();
+      clear();
     },
   };
 }

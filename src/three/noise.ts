@@ -44,66 +44,178 @@ export function fbm2D(x: number, z: number, octaves = 4): number {
   return value / norm;
 }
 
+function smax(a: number, b: number, k = 2.6): number {
+  const h = Math.max(k - Math.abs(a - b), 0) / k;
+  return Math.max(a, b) + h * h * k * 0.25;
+}
+
 function gauss(x: number, z: number, cx: number, cz: number, radius: number): number {
   const dx = x - cx;
   const dz = z - cz;
   return Math.exp(-(dx * dx + dz * dz) / (2 * radius * radius));
 }
 
-export const WORLD_RADIUS = 112;
-export const TERRAIN_SIZE = 280;
+function gaussEllipse(x: number, z: number, cx: number, cz: number, rx: number, rz: number): number {
+  const dx = (x - cx) / rx;
+  const dz = (z - cz) / rz;
+  return Math.exp(-(dx * dx + dz * dz) * 0.5);
+}
+
+// Vast open ocean & hidden Sea Cave coordinates (cave sits cleanly INSIDE calm sea, 13m+ clear of storm wall!)
+export const WORLD_RADIUS = 250;
+export const VORTEX_START_RADIUS = 212;
+export const VORTEX_CAPTURE_RADIUS = 228;
+export const TERRAIN_SIZE = 620;
+
+export const CAVE_CENTER = { x: 132, y: -18, z: -108 };
+export const CAVE_RADIUS = 28;
+export const CAVE_ENTRANCE = { x: 108, y: -20.0, z: -92 }; // centered cleanly through rock tunnel arches!
+export const CAVE_MOUTH_OUTER = { x: 96, y: -19.5, z: -84 }; // open lagoon waypoint aligned with tunnel center
+export const CAVE_FLOOR_Y = -28;
+export const CAVE_CEILING_Y = -2.5;
+
+export interface WeatherWaveParams {
+  waveAmp: number;
+  wavePhase: number;
+  chop: number;
+  windX: number;
+  windZ: number;
+}
+
+export const DEFAULT_WAVE_PARAMS: WeatherWaveParams = {
+  waveAmp: 1.0,
+  wavePhase: 0.0,
+  chop: 0.0,
+  windX: 0.82,
+  windZ: 0.57,
+};
 
 /**
- * Deterministic seabed heightmap shared by terrain mesh, prop placement,
- * monument anchoring, and fish floor collision. Surface water sits at y = 0.
+ * Shared JS wave elevation matching the GLSL ocean surface shader so boats,
+ * stranded fish, beach swash, rain ripples, and splash particles lock tightly
+ * to actual weather-driven waves (using accumulated wavePhase for zero jumps!).
+ */
+export function waveHeightAt(x: number, z: number, time: number, weather?: WeatherWaveParams): number {
+  const amp = weather ? weather.waveAmp : 1.0;
+  const p = weather ? weather.wavePhase : time;
+  const chop = weather ? weather.chop : 0.0;
+  const wx = weather ? weather.windX : 0.82;
+  const wz = weather ? weather.windZ : 0.57;
+
+  const windProj = x * wx + z * wz;
+  const crossProj = -x * wz + z * wx;
+
+  const w1 = Math.sin(x * 0.11 + p * 1.15) * Math.cos(z * 0.095 + p * 0.92) * 0.30 * amp;
+  const w2 = Math.sin(windProj * 0.16 - p * 1.65 + crossProj * 0.06) * (0.14 + chop * 0.16) * amp;
+  const w3 = Math.cos(x * 0.24 + z * 0.21 - p * 1.95) * (0.04 + chop * 0.06) * amp;
+  const r = Math.hypot(x, z);
+  const stormBoost = r > 195 ? Math.min(0.95, ((r - 195) / 48) * 0.85) : 0;
+  const stormWave = stormBoost > 0 ? Math.sin(r * 0.14 - p * 3.0 + Math.atan2(z, x) * 3) * stormBoost : 0;
+  // Slightly sharpen crests when chop is high while keeping rolling wave slopes smooth!
+  const raw = w1 + w2 + w3;
+  const crestSharpen = chop > 0.01 && raw > 0 ? Math.pow(raw, 1.4) * chop * 0.04 : 0;
+  return raw + crestSharpen + stormWave;
+}
+
+export function isInsideCave(x: number, z: number): boolean {
+  const dx = x - CAVE_CENTER.x;
+  const dz = z - CAVE_CENTER.z;
+  return Math.hypot(dx, dz) < CAVE_RADIUS - 1.5;
+}
+
+export function isInsideCaveTunnel(x: number, z: number): boolean {
+  // Smooth corridor from lagoon mouth (94, -83) -> cave center (132, -108)
+  const ax = 94, az = -83;
+  const bx = CAVE_CENTER.x, bz = CAVE_CENTER.z;
+  const abx = bx - ax, abz = bz - az;
+  const lenSq = abx * abx + abz * abz;
+  const t = Math.max(0, Math.min(1, ((x - ax) * abx + (z - az) * abz) / lenSq));
+  const px = ax + abx * t;
+  const pz = az + abz * t;
+  return Math.hypot(x - px, z - pz) < 10.5;
+}
+
+/**
+ * Deterministic seabed & coastal beach heightmap shared by terrain mesh,
+ * ecosystem depth zoning (zero coral in shallows!), colliders, and fish physics.
+ * Surface water sits around y = 0.
  */
 export function seabedHeight(x: number, z: number): number {
   // Base gentle undulating lagoon seabed
-  let h = -14.5 + fbm2D(x * 0.022, z * 0.022, 4) * 4.2 + fbm2D(x * 0.075, z * 0.075, 2) * 0.9;
+  let h = -14.8 + fbm2D(x * 0.015, z * 0.015, 4) * 5.2 + fbm2D(x * 0.055, z * 0.055, 2) * 1.1;
 
-  // Shallow sandy shelf near the pier drop zone so sunlight hits strongly
-  h += gauss(x, z, -2, -2, 18) * 5.2;
+  // ── 1. Sloped Sandy Beach & Lighthouse Island (east of wooden pier, organically sculpted!) ──
+  const coastNoise = fbm2D(x * 0.065, z * 0.065, 3) * 3.2;
+  const beachShelf = gaussEllipse(x + coastNoise, z - coastNoise * 0.7, 32, 10, 25, 27);
+  h += beachShelf * 14.5;
+  const mainIsland = gaussEllipse(x + coastNoise * 0.6, z, 38, 12, 16.5, 19.5);
+  h = h * (1 - mainIsland * 0.72) + 5.8 * (mainIsland * 0.72);
+  const lhHill = gauss(x, z, 42, 6, 8.2);
+  h += Math.pow(lhHill, 1.45) * 3.8;
 
-  // Coral Welcome Arch terrace (profile)
-  h += gauss(x, z, 0, -24, 15) * 2.2;
+  // Shallow sandy apron gently sloping off western end of pier (smooth-max removes C0 ridge crease across bay!)
+  const pierApron = gaussEllipse(x, z, 11, 2, 16, 13);
+  h = smax(h, -11.5 + pierApron * 7.2 + gauss(x, z, 18, 3, 8.5) * 3.8, 3.0);
 
-  // Sunken Shipyard amphitheater bowl (projects)
-  h += gauss(x, z, -44, -34, 17) * -1.8;
+  // Carve smooth sandy drop channel right ahead of pier into lagoon
+  const dropClear = gauss(x, z, -3.5, 0, 10.5);
+  h -= dropClear * 2.2;
 
-  // Crystal Trophy Cavern shelf (achievements)
-  h += gauss(x, z, 44, -30, 16) * -1.2;
+  // ── 2. Biome Basins ──
+  // Profile coral arch terrace (-2, -28): submerged nicely around y=-12.5 so full arch stays underwater!
+  const profFlat = gauss(x, z, -2, -28, 15);
+  h = h * (1 - profFlat * 0.6) + -12.6 * (profFlat * 0.6);
 
-  // Giant Kelp Sanctuary valley (experiences)
-  h += gauss(x, z, -50, 22, 18) * -2.2;
+  // Sunken Galleon Shipyard amphitheater (-58, -38)
+  h += gauss(x, z, -58, -38, 22) * -3.2;
 
-  // Ancient Marble Library plateau (education)
-  const eduFlat = gauss(x, z, 48, 26, 15);
-  h = h * (1 - eduFlat * 0.65) + -18.5 * (eduFlat * 0.65);
+  // Crystal Trophy Alcove (58, -42)
+  h += gauss(x, z, 58, -42, 20) * -2.2;
 
-  // Sunlit Social Cove shallow shelf (socials)
-  h += gauss(x, z, -2, 52, 18) * 4.4;
+  // Giant Kelp Sanctuary valley (-66, 30)
+  h += gauss(x, z, -66, 30, 24) * -3.4;
 
-  // Abyssal Bioluminescent Trench plunging deeply (skills)
-  h -= gauss(x, z, 0, -78, 20) * 19.5;
-  h -= gauss(x, z, 0, -60, 14) * 6.5;
+  // Ancient Marble Library flat plateau (72, 46) — well clear of the lighthouse island cliff!
+  const eduFlat = gauss(x, z, 72, 46, 20);
+  h = h * (1 - eduFlat * 0.72) + -16.8 * (eduFlat * 0.72);
 
-  // Lighthouse rocky islet supporting the eastern end of the wooden bridge
-  const island = gauss(x, z, 23, 2, 7.6);
-  const islandPeak = Math.pow(island, 1.55) * 18.2;
-  h += islandPeak;
+  // Sunlit Social Cove sandy bay (-6, 68) — gently sloped ~-6.3..-7.4m so all 5 sculptures frame cleanly underwater!
+  h += gauss(x, z, -6, 68, 24) * 5.2;
 
-  // Secondary distant coastal volcanic ridges framing the horizon
-  const ridgeA = gauss(x, z, 68, 62, 16) * 24;
-  const ridgeB = gauss(x, z, -74, 72, 19) * 22;
-  const ridgeC = gauss(x, z, 86, -64, 17) * 20;
-  h += ridgeA + ridgeB + ridgeC;
+  // Deep Abyssal Trench plunging down toward -48m (z < -70)
+  h -= gaussEllipse(x, z, 0, -104, 38, 30) * 31.5;
+  h -= gaussEllipse(x, z, 0, -72, 26, 20) * 9.5;
 
-  // Gentle outer reef wall framing world boundary
-  const dist = Math.hypot(x, z);
-  if (dist > 96) {
-    const t = Math.min(1, (dist - 96) / 36);
-    h += t * t * 14.5;
+  // ── 3. Secondary Coastal Sea-Stacks framing the wide horizon (craggy ridges, NOT smooth gumdrop domes!) ──
+  const stackN = fbm2D(x * 0.045 + 7.2, z * 0.045 - 3.1, 3) * 8.5;
+  const crag = 0.72 + Math.max(0, fbm2D(x * 0.095 - 2.3, z * 0.095 + 5.1, 3) * 0.65 + 0.25);
+  h += gaussEllipse(x + stackN, z - stackN * 0.6, -112, 92, 22, 14) * 26 * crag;
+  h += gaussEllipse(x - stackN * 0.8, z + stackN * 0.5, 118, 96, 15, 21) * 24 * crag;
+  h += gaussEllipse(x + stackN * 0.7, z + stackN * 0.7, -124, -95, 24, 15) * 28 * crag;
+
+  // ── 4. Hidden Underwater Sea Cave Floor (132, -108) & approach tunnel ──
+  if (isInsideCave(x, z) || isInsideCaveTunnel(x, z)) {
+    const caveBlend = gauss(x, z, CAVE_CENTER.x, CAVE_CENTER.z, 25);
+    const tunBlend = isInsideCaveTunnel(x, z) ? 0.92 : 0;
+    const blend = Math.max(caveBlend, tunBlend);
+    const targetFloor = CAVE_FLOOR_Y + fbm2D(x * 0.08, z * 0.08, 2) * 1.2;
+    h = h * (1 - blend) + targetFloor * blend;
+  } else {
+    // Sea-cliff rock island rising dramatically around the hidden cave exterior
+    const cliffRing = Math.abs(Math.hypot(x - CAVE_CENTER.x, z - CAVE_CENTER.z) - 34);
+    if (cliffRing < 18) {
+      const k = 1 - cliffRing / 18;
+      h += k * k * 14.0;
+    }
   }
 
-  return Math.max(-38.5, Math.min(13, h));
+  // ── 5. Outer Maelstrom Vortex Depression (drops dramatically around the edge!) ──
+  const dist = Math.hypot(x, z);
+  if (dist > VORTEX_START_RADIUS - 12 && !isInsideCave(x, z) && !isInsideCaveTunnel(x, z)) {
+    const t = Math.min(1, (dist - (VORTEX_START_RADIUS - 12)) / 52);
+    h -= t * t * 24.0;
+  }
+
+  // Soft ceiling lets coastal sea-stacks keep natural craggy peaks instead of flat mesa tops!
+  return Math.max(-52, Math.min(27.5, h));
 }

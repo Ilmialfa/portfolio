@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { ProceduralTexturePack } from '../textures';
 
-export type CatAnimState = 'stalk' | 'crouch' | 'lunge' | 'watch';
+export type CatAnimState = 'idle' | 'run' | 'stalk' | 'crouch' | 'lunge' | 'watch';
 
 export interface OrangeCatController {
   root: THREE.Group;
@@ -10,7 +10,8 @@ export interface OrangeCatController {
 }
 
 /**
- * Charming stylized Kucing Oren (Orange Tabby Cat) facing local -Z.
+ * Stylized Kucing Oren (Orange Tabby Cat) facing local -Z.
+ * Supports natural displacement-driven running gallop so feet never slide on the wooden planks!
  */
 export function createOrangeCat(textures: ProceduralTexturePack): OrangeCatController {
   const root = new THREE.Group();
@@ -19,11 +20,7 @@ export function createOrangeCat(textures: ProceduralTexturePack): OrangeCatContr
   const bodyPivot = new THREE.Group();
   root.add(bodyPivot);
 
-  const furMat = new THREE.MeshStandardMaterial({
-    map: textures.catFur,
-    roughness: 0.78,
-    metalness: 0.02,
-  });
+  const furMat = new THREE.MeshStandardMaterial({ map: textures.catFur, roughness: 0.78, metalness: 0.02 });
   const creamMat = new THREE.MeshStandardMaterial({ color: '#fff7ed', roughness: 0.85 });
   const pinkMat = new THREE.MeshStandardMaterial({ color: '#fb7185', roughness: 0.55 });
   const collarMat = new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.4 });
@@ -32,7 +29,6 @@ export function createOrangeCat(textures: ProceduralTexturePack): OrangeCatContr
   const pupilMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.08 });
   const whiskerMat = new THREE.MeshBasicMaterial({ color: '#f8fafc' });
 
-  // Torso
   const torsoGeo = new THREE.CapsuleGeometry(0.32, 0.72, 10, 16);
   torsoGeo.rotateX(Math.PI / 2);
   const torso = new THREE.Mesh(torsoGeo, furMat);
@@ -41,13 +37,11 @@ export function createOrangeCat(textures: ProceduralTexturePack): OrangeCatContr
   torso.receiveShadow = true;
   bodyPivot.add(torso);
 
-  // Cream chest bib
   const chest = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 12), creamMat);
   chest.position.set(0, 0.56, -0.4);
   chest.scale.set(0.95, 1.05, 0.75);
   bodyPivot.add(chest);
 
-  // Red collar + golden bell
   const collar = new THREE.Mesh(new THREE.TorusGeometry(0.255, 0.036, 8, 22), collarMat);
   collar.position.set(0, 0.72, -0.46);
   collar.rotation.x = Math.PI * 0.42;
@@ -57,7 +51,6 @@ export function createOrangeCat(textures: ProceduralTexturePack): OrangeCatContr
   bell.position.set(0, 0.62, -0.68);
   bodyPivot.add(bell);
 
-  // Head group
   const headGroup = new THREE.Group();
   headGroup.position.set(0, 0.92, -0.58);
   bodyPivot.add(headGroup);
@@ -67,7 +60,6 @@ export function createOrangeCat(textures: ProceduralTexturePack): OrangeCatContr
   head.castShadow = true;
   headGroup.add(head);
 
-  // Cute softly puffed muzzle cheeks (warm cream, proportioned to face)
   for (const side of [-1, 1]) {
     const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.088, 12, 10), creamMat);
     cheek.scale.set(1.05, 0.86, 0.82);
@@ -75,14 +67,12 @@ export function createOrangeCat(textures: ProceduralTexturePack): OrangeCatContr
     headGroup.add(cheek);
   }
 
-  // Little pink nose
   const nose = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.06, 4), pinkMat);
   nose.rotation.x = -Math.PI / 2;
   nose.rotation.z = Math.PI / 4;
   nose.position.set(0, -0.02, -0.3);
   headGroup.add(nose);
 
-  // Expressive green-amber cat eyes
   for (const side of [-1, 1]) {
     const eye = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 10), eyeMat);
     eye.position.set(side * 0.125, 0.06, -0.245);
@@ -93,7 +83,6 @@ export function createOrangeCat(textures: ProceduralTexturePack): OrangeCatContr
     headGroup.add(pupil);
   }
 
-  // Perked triangular tabby ears with pink interior
   const earGeo = new THREE.ConeGeometry(0.12, 0.24, 4);
   const innerEarGeo = new THREE.ConeGeometry(0.065, 0.14, 4);
   for (const side of [-1, 1]) {
@@ -111,7 +100,6 @@ export function createOrangeCat(textures: ProceduralTexturePack): OrangeCatContr
     headGroup.add(inner);
   }
 
-  // Whiskers
   const whiskerGeo = new THREE.CylinderGeometry(0.006, 0.003, 0.24, 4);
   whiskerGeo.rotateZ(Math.PI / 2);
   for (const side of [-1, 1]) {
@@ -124,13 +112,12 @@ export function createOrangeCat(textures: ProceduralTexturePack): OrangeCatContr
     }
   }
 
-  // Articulated 4 legs with white sock paws
   const legPivots: THREE.Group[] = [];
   const legPositions: [number, number, number][] = [
-    [-0.17, 0.42, -0.34], // FL
-    [0.17, 0.42, -0.34],  // FR
-    [-0.17, 0.42, 0.34],  // BL
-    [0.17, 0.42, 0.34],   // BR
+    [-0.17, 0.42, -0.34],
+    [0.17, 0.42, -0.34],
+    [-0.17, 0.42, 0.34],
+    [0.17, 0.42, 0.34],
   ];
   const legGeo = new THREE.CylinderGeometry(0.088, 0.072, 0.38, 10);
   const pawGeo = new THREE.SphereGeometry(0.09, 10, 8);
@@ -150,7 +137,6 @@ export function createOrangeCat(textures: ProceduralTexturePack): OrangeCatContr
     legPivots.push(pivot);
   }
 
-  // Articulated 3-segment curved swishing tail
   const tailBase = new THREE.Group();
   tailBase.position.set(0, 0.68, 0.48);
   bodyPivot.add(tailBase);
@@ -174,9 +160,42 @@ export function createOrangeCat(textures: ProceduralTexturePack): OrangeCatContr
   return {
     root,
     update(time, state, phase) {
-      if (state === 'stalk') {
-        // Playful curious trot approaching the fish
-        const walk = time * 8.5;
+      if (state === 'idle') {
+        bodyPivot.position.y = Math.sin(time * 2.2) * 0.015;
+        bodyPivot.rotation.x = -0.12;
+        bodyPivot.rotation.z = 0;
+        headGroup.position.set(0, 0.92, -0.58);
+        headGroup.rotation.x = 0.06 + Math.sin(time * 1.4) * 0.04;
+        headGroup.rotation.z = Math.sin(time * 0.9) * 0.08;
+        legPivots[0].rotation.x = 0.06;
+        legPivots[1].rotation.x = 0.06;
+        legPivots[2].rotation.x = -0.25;
+        legPivots[3].rotation.x = -0.25;
+        tailBase.rotation.z = Math.sin(time * 2.4) * 0.28;
+        tailMid.rotation.z = Math.sin(time * 2.4 - 0.6) * 0.36;
+        tailBase.rotation.x = -0.2;
+      } else if (state === 'run') {
+        // Real lively feline gallop: phase driven by travel distance!
+        const stride = phase * 2.45;
+        const bounce = Math.abs(Math.sin(stride));
+        bodyPivot.position.y = bounce * 0.18;
+        bodyPivot.rotation.x = Math.cos(stride) * 0.18;
+        bodyPivot.rotation.z = Math.sin(stride * 0.5) * 0.04;
+        headGroup.position.set(0, 0.88 + bounce * 0.05, -0.62);
+        headGroup.rotation.x = 0.16 - Math.cos(stride) * 0.08;
+        headGroup.rotation.z = Math.sin(stride * 0.5) * 0.05;
+        // Front pair reaches forward together, rear pair drives opposite!
+        const frontSwing = Math.sin(stride) * 0.78;
+        const backSwing = -Math.sin(stride - 0.35) * 0.84;
+        legPivots[0].rotation.x = frontSwing + 0.08;
+        legPivots[1].rotation.x = frontSwing - 0.08;
+        legPivots[2].rotation.x = backSwing - 0.08;
+        legPivots[3].rotation.x = backSwing + 0.08;
+        tailBase.rotation.x = 0.38;
+        tailBase.rotation.z = Math.sin(stride * 0.5) * 0.28;
+        tailMid.rotation.z = Math.sin(stride * 0.5 - 0.7) * 0.38;
+      } else if (state === 'stalk') {
+        const walk = time * 8.0;
         bodyPivot.position.y = Math.abs(Math.sin(walk)) * 0.04;
         bodyPivot.rotation.x = Math.sin(walk) * 0.03;
         headGroup.position.set(0, 0.92, -0.58);
@@ -190,37 +209,34 @@ export function createOrangeCat(textures: ProceduralTexturePack): OrangeCatContr
         tailMid.rotation.z = Math.sin(time * 4.2 - 0.8) * 0.42;
         tailBase.rotation.x = 0.2;
       } else if (state === 'crouch') {
-        // Classic cat butt-wiggle before pouncing/headbutting!
         const t = THREE.MathUtils.clamp(phase, 0, 1);
         bodyPivot.position.y = -0.14 * t;
         bodyPivot.rotation.x = 0.08 * t;
-        bodyPivot.rotation.z = Math.sin(time * 20) * 0.07 * t;
+        bodyPivot.rotation.z = Math.sin(time * 22) * 0.065 * t;
         headGroup.position.set(0, 0.82 - 0.1 * t, -0.62);
         headGroup.rotation.x = 0.26 * t;
         legPivots[0].rotation.x = -0.45 * t;
         legPivots[1].rotation.x = -0.45 * t;
         legPivots[2].rotation.x = 0.38 * t;
         legPivots[3].rotation.x = 0.38 * t;
-        tailBase.rotation.z = Math.sin(time * 12) * 0.55;
-        tailMid.rotation.z = Math.sin(time * 12 - 0.6) * 0.65;
+        tailBase.rotation.z = Math.sin(time * 13) * 0.52;
+        tailMid.rotation.z = Math.sin(time * 13 - 0.6) * 0.62;
         tailBase.rotation.x = -0.2;
       } else if (state === 'lunge') {
-        // Playful paw-tap swipe bumping the fish off the pier (head tucked up cleanly, zero clip!)
         const lungeAmt = Math.sin(THREE.MathUtils.clamp(phase, 0, 1) * Math.PI);
-        bodyPivot.position.y = lungeAmt * 0.14;
-        bodyPivot.rotation.x = 0.08 * lungeAmt;
-        headGroup.position.set(0, 0.96 + lungeAmt * 0.06, -0.56 - lungeAmt * 0.08);
-        headGroup.rotation.x = 0.28 * lungeAmt;
-        headGroup.rotation.z = -0.08 * lungeAmt;
-        legPivots[0].rotation.x = -1.28 * lungeAmt; // extended playful paw swipe!
-        legPivots[1].rotation.x = -0.25 * lungeAmt;
-        legPivots[2].rotation.x = 0.48 * lungeAmt;
-        legPivots[3].rotation.x = 0.48 * lungeAmt;
-        tailBase.rotation.z = Math.sin(time * 10) * 0.45;
-        tailMid.rotation.z = Math.sin(time * 10 - 0.6) * 0.5;
+        bodyPivot.position.y = lungeAmt * 0.16;
+        bodyPivot.rotation.x = 0.12 * lungeAmt;
+        headGroup.position.set(0, 0.94 + lungeAmt * 0.05, -0.58 - lungeAmt * 0.1);
+        headGroup.rotation.x = 0.3 * lungeAmt;
+        headGroup.rotation.z = -0.06 * lungeAmt;
+        legPivots[0].rotation.x = -1.35 * lungeAmt;
+        legPivots[1].rotation.x = -0.45 * lungeAmt;
+        legPivots[2].rotation.x = 0.55 * lungeAmt;
+        legPivots[3].rotation.x = 0.55 * lungeAmt;
+        tailBase.rotation.z = Math.sin(time * 11) * 0.45;
+        tailMid.rotation.z = Math.sin(time * 11 - 0.6) * 0.5;
         tailBase.rotation.x = 0.35;
       } else {
-        // Sitting at pier edge looking down curiously at the splash
         bodyPivot.position.y = -0.06;
         bodyPivot.rotation.x = -0.18;
         bodyPivot.rotation.z = 0;

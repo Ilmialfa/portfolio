@@ -55,6 +55,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           <button class="admin-tab active" data-tab="profile">Profil</button>
           <button class="admin-tab" data-tab="projects">Proyek</button>
           <button class="admin-tab" data-tab="experiences">Pengalaman</button>
+          <button class="admin-tab" data-tab="committees">Kepanitiaan</button>
+          <button class="admin-tab" data-tab="publications">Publikasi</button>
           <button class="admin-tab" data-tab="education">Pendidikan</button>
           <button class="admin-tab" data-tab="achievements">Prestasi</button>
           <button class="admin-tab" data-tab="skills">Keahlian</button>
@@ -81,11 +83,13 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     } from '../lib/portfolioStore';
     import type {
       AchievementItem,
+      CommitteeItem,
       EducationItem,
       ExperienceItem,
       FishPalette,
       PortfolioData,
       ProjectItem,
+      PublicationItem,
       SkillItem,
       SocialItem,
       SocialPlatform,
@@ -204,6 +208,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       const [fRole, iRole] = fieldInput('Peran / Profesi', data.profile.role);
       const [fLoc, iLoc] = fieldInput('Lokasi', data.profile.location);
       const [fEmail, iEmail] = fieldInput('Email Utama', data.profile.email, 'email');
+      const [fPhone, iPhone] = fieldInput('Nomor WhatsApp / HP', data.profile.phone || '', 'tel', '082248001571');
       const [fAvail, iAvail] = fieldInput('Status Ketersediaan', data.profile.availability);
       const [fInit, iInit] = fieldInput('Inisial Avatar (maks 3 huruf)', data.profile.avatarInitials);
       const [fCat, iCat] = fieldInput('Nama Kucing Oranye', data.profile.catName);
@@ -213,7 +218,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         { value: 'gold', label: 'Emas Koi' },
         { value: 'cyan', label: 'Cyan Laut' },
       ]);
-      grid.append(fName, fNick, fRole, fLoc, fEmail, fAvail, fInit, fCat, fPalette);
+      grid.append(fName, fNick, fRole, fLoc, fEmail, fPhone, fAvail, fInit, fCat, fPalette);
       const [fTag, iTag] = fieldInput('Tagline Singkat', data.profile.tagline);
       const [fBio, iBio] = fieldTextarea('Bio Lengkap', data.profile.bio, 4);
 
@@ -225,8 +230,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           role: iRole.value.trim(),
           location: iLoc.value.trim(),
           email: iEmail.value.trim(),
+          phone: iPhone.value.trim(),
           availability: iAvail.value.trim(),
-          avatarInitials: iInit.value.trim().slice(0, 3).toUpperCase() || 'AS',
+          avatarInitials: iInit.value.trim().slice(0, 3).toUpperCase() || 'MI',
           catName: iCat.value.trim() || 'Oyen',
           fishPalette: iPalette.value as FishPalette,
           tagline: iTag.value.trim(),
@@ -660,6 +666,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         { value: 'instagram', label: 'Instagram' },
         { value: 'linkedin', label: 'LinkedIn' },
         { value: 'github', label: 'GitHub' },
+        { value: 'whatsapp', label: 'WhatsApp' },
         { value: 'email', label: 'Email' },
         { value: 'youtube', label: 'YouTube' },
         { value: 'x', label: 'X / Twitter' },
@@ -827,6 +834,147 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       panel.append(g, saveBtn, ioBox);
     }
 
+    function renderCommittees(editingId?: string) {
+      panel.replaceChildren();
+      panel.append(el('h2', '', `Kelola Kepanitiaan (${data.committees.length})`));
+      const editing = editingId ? data.committees.find((x) => x.id === editingId) : undefined;
+      const box = el('div', 'cv-card');
+      box.style.marginBottom = '1.2rem';
+      box.append(el('h4', '', editing ? `Edit Kepanitiaan: ${editing.event}` : 'Tambah Kepanitiaan Baru'));
+      const g = el('div', 'field-grid');
+      const [fYear, iYear] = fieldInput('Tahun', editing?.year ?? String(new Date().getFullYear()));
+      const [fEvent, iEvent] = fieldInput('Nama Kegiatan / Acara', editing?.event ?? '');
+      const [fRole, iRole] = fieldInput('Peran / Divisi', editing?.role ?? '');
+      g.append(fYear, fEvent, fRole);
+      const btnRow = el('div', 'social-row');
+      const saveBtn = el('button', 'btn btn-primary btn-sm', editing ? 'Simpan Perubahan' : 'Tambah Kepanitiaan');
+      saveBtn.addEventListener('click', () => {
+        if (!iEvent.value.trim()) {
+          showFormError('Nama kegiatan wajib diisi!');
+          iEvent.focus();
+          return;
+        }
+        const item: CommitteeItem = {
+          id: editing?.id ?? makeId('com'),
+          year: iYear.value.trim(),
+          event: iEvent.value.trim(),
+          role: iRole.value.trim(),
+        };
+        if (editing) {
+          const idx = data.committees.findIndex((x) => x.id === editing.id);
+          if (idx !== -1) data.committees[idx] = item;
+        } else {
+          data.committees.push(item);
+        }
+        persist('Kepanitiaan disimpan!');
+        renderCommittees();
+      });
+      btnRow.append(saveBtn);
+      if (editing) {
+        const cancel = el('button', 'btn btn-sm', 'Batal Edit');
+        cancel.addEventListener('click', () => renderCommittees());
+        btnRow.append(cancel);
+      }
+      box.append(g, btnRow);
+      panel.append(box);
+
+      const list = el('div', 'admin-list');
+      data.committees.forEach((cm, idx) => {
+        const row = el('div', 'admin-item');
+        const info = el('div', 'admin-item-info');
+        info.append(el('h4', '', `${cm.year} — ${cm.event}`), el('p', '', cm.role));
+        const act = el('div', 'admin-item-actions');
+        const ed = el('button', 'btn btn-sm', 'Edit');
+        const del = el('button', 'btn btn-danger btn-sm', 'Hapus');
+        ed.addEventListener('click', () => renderCommittees(cm.id));
+        del.addEventListener('click', () => {
+          data.committees.splice(idx, 1);
+          persist('Kepanitiaan dihapus!');
+          renderCommittees();
+        });
+        act.append(ed, del);
+        row.append(info, act);
+        list.append(row);
+      });
+      panel.append(list);
+    }
+
+    function renderPublications(editingId?: string) {
+      panel.replaceChildren();
+      panel.append(el('h2', '', `Kelola Publikasi & Karya Tulis (${data.publications.length})`));
+      const editing = editingId ? data.publications.find((x) => x.id === editingId) : undefined;
+      const box = el('div', 'cv-card');
+      box.style.marginBottom = '1.2rem';
+      box.append(el('h4', '', editing ? `Edit Publikasi: ${editing.title}` : 'Tambah Publikasi Baru'));
+      const g = el('div', 'field-grid');
+      const [fKind, iKind] = fieldSelect<PublicationItem['kind']>('Jenis', editing?.kind ?? 'Artikel Ilmiah', [
+        { value: 'Artikel Ilmiah', label: 'Artikel Ilmiah' },
+        { value: "Karya Tulis Ilmiah Al-Qur'an", label: "Karya Tulis Ilmiah Al-Qur'an" },
+        { value: 'Buku', label: 'Buku' },
+      ]);
+      const [fTitle, iTitle] = fieldInput('Judul', editing?.title ?? '');
+      const [fVenue, iVenue] = fieldInput('Jurnal / Ajang / Jenis Buku', editing?.venue ?? '');
+      const [fYear, iYear] = fieldInput('Tahun', editing?.year ?? String(new Date().getFullYear()));
+      const [fUrl, iUrl] = fieldInput('URL / DOI (opsional)', editing?.url ?? '', 'url');
+      g.append(fKind, fTitle, fVenue, fYear, fUrl);
+      const [fDesc, iDesc] = fieldTextarea('Deskripsi', editing?.description ?? '', 2);
+      const btnRow = el('div', 'social-row');
+      const saveBtn = el('button', 'btn btn-primary btn-sm', editing ? 'Simpan Perubahan' : 'Tambah Publikasi');
+      saveBtn.addEventListener('click', () => {
+        if (!iTitle.value.trim()) {
+          showFormError('Judul publikasi wajib diisi!');
+          iTitle.focus();
+          return;
+        }
+        if (!validateOptionalUrl(iUrl.value, 'URL Publikasi', iUrl)) return;
+        const item: PublicationItem = {
+          id: editing?.id ?? makeId('pub'),
+          kind: iKind.value as PublicationItem['kind'],
+          title: iTitle.value.trim(),
+          venue: iVenue.value.trim(),
+          year: iYear.value.trim(),
+          description: iDesc.value.trim(),
+          url: iUrl.value.trim(),
+        };
+        if (editing) {
+          const idx = data.publications.findIndex((x) => x.id === editing.id);
+          if (idx !== -1) data.publications[idx] = item;
+        } else {
+          data.publications.push(item);
+        }
+        persist('Publikasi disimpan!');
+        renderPublications();
+      });
+      btnRow.append(saveBtn);
+      if (editing) {
+        const cancel = el('button', 'btn btn-sm', 'Batal Edit');
+        cancel.addEventListener('click', () => renderPublications());
+        btnRow.append(cancel);
+      }
+      box.append(g, fDesc, btnRow);
+      panel.append(box);
+
+      const list = el('div', 'admin-list');
+      data.publications.forEach((pub, idx) => {
+        const row = el('div', 'admin-item');
+        const info = el('div', 'admin-item-info');
+        info.append(el('h4', '', pub.title), el('p', '', `${pub.kind} • ${pub.venue} • ${pub.year}`));
+        const act = el('div', 'admin-item-actions');
+        const ed = el('button', 'btn btn-sm', 'Edit');
+        const del = el('button', 'btn btn-danger btn-sm', 'Hapus');
+        ed.addEventListener('click', () => renderPublications(pub.id));
+        del.addEventListener('click', () => {
+          data.publications.splice(idx, 1);
+          persist('Publikasi dihapus!');
+          renderPublications();
+        });
+        act.append(ed, del);
+        row.append(info, act);
+        list.append(row);
+      });
+      panel.append(list);
+    }
+
     function renderTab() {
       document.querySelectorAll<HTMLButtonElement>('.admin-tab').forEach((b) => {
         b.classList.toggle('active', b.dataset.tab === currentTab);
@@ -834,6 +982,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       if (currentTab === 'profile') renderProfile();
       else if (currentTab === 'projects') renderProjects();
       else if (currentTab === 'experiences') renderExperiences();
+      else if (currentTab === 'committees') renderCommittees();
+      else if (currentTab === 'publications') renderPublications();
       else if (currentTab === 'education') renderEducation();
       else if (currentTab === 'achievements') renderAchievements();
       else if (currentTab === 'skills') renderSkills();

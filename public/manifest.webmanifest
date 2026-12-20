@@ -1,11 +1,11 @@
 {
-  "name": "Arka Samudra — Portofolio Lautan 3D Interaktif",
-  "short_name": "Ocean Portfolio",
-  "description": "Portofolio 3D interaktif bertema lautan berbasis Three.js, GSAP ScrollTrigger, dan Astro.",
+  "name": "M. Ilmi Alfaridzi — Portofolio Lautan 3D",
+  "short_name": "Ilmi Ocean",
+  "description": "Portofolio 3D interaktif bertema lautan oleh M. Ilmi Alfaridzi.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#020c18",
-  "theme_color": "#04182b",
+  "background_color": "#0c0d16",
+  "theme_color": "#0c0d16",
   "icons": [
     {
       "src": "/favicon.svg",

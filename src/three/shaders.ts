@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 
-export const SUN_DIRECTION = new THREE.Vector3(-0.55, 0.58, -0.6).normalize();
+export const SUN_DIRECTION = new THREE.Vector3(-0.56, 0.44, -0.7).normalize();
 
 /**
- * Golden-hour coastal sky dome with warm horizon glow, zenith turquoise-blue,
- * sun halo disc, and soft procedural wispy clouds.
+ * Stylized Bruno Simon-inspired sky dome with dynamic weather presets:
+ * sunny golden coast, overcast slate clouds, misty fog, sunset golden hour,
+ * thunderstorm with lightning flashes, and starry moonlit bioluminescent night!
  */
 export function createSkyDome(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
@@ -13,6 +14,18 @@ export function createSkyDome(): THREE.ShaderMaterial {
     uniforms: {
       uTime: { value: 0 },
       uSunDir: { value: SUN_DIRECTION.clone() },
+      uSunColor: { value: new THREE.Color('#ffda9e') },
+      uZenithCol: { value: new THREE.Color('#173d8f') },
+      uMidSkyCol: { value: new THREE.Color('#4785c7') },
+      uHorizonCol: { value: new THREE.Color('#ffbd8a') },
+      uCloudColor: { value: new THREE.Color('#fae6db') },
+      uCloudCover: { value: 0.42 },
+      uCloudSpeed: { value: 0.01 },
+      uStorm: { value: 0 },
+      uNight: { value: 0 },
+      uLightning: { value: 0 },
+      uUnderwater: { value: 0 },
+      uWaterFog: { value: new THREE.Color('#0c5e7c') },
     },
     vertexShader: /* glsl */ `
       varying vec3 vWorldDir;
@@ -25,6 +38,18 @@ export function createSkyDome(): THREE.ShaderMaterial {
     fragmentShader: /* glsl */ `
       uniform float uTime;
       uniform vec3 uSunDir;
+      uniform vec3 uSunColor;
+      uniform vec3 uZenithCol;
+      uniform vec3 uMidSkyCol;
+      uniform vec3 uHorizonCol;
+      uniform vec3 uCloudColor;
+      uniform float uCloudCover;
+      uniform float uCloudSpeed;
+      uniform float uStorm;
+      uniform float uNight;
+      uniform float uLightning;
+      uniform float uUnderwater;
+      uniform vec3 uWaterFog;
       varying vec3 vWorldDir;
 
       float hash(vec2 p) {
@@ -44,34 +69,67 @@ export function createSkyDome(): THREE.ShaderMaterial {
 
       void main() {
         vec3 dir = normalize(vWorldDir);
-        float h = clamp(dir.y, -0.2, 1.0);
-        vec3 zenith = vec3(0.08, 0.42, 0.72);
-        vec3 midSky = vec3(0.26, 0.68, 0.88);
-        vec3 horizon = vec3(0.98, 0.84, 0.67);
-        vec3 deepBelow = vec3(0.02, 0.16, 0.28);
+        float h = clamp(dir.y, -0.25, 1.0);
+
+        vec3 zenith = mix(uZenithCol, vec3(0.03, 0.07, 0.16), uStorm * 0.72);
+        vec3 midSky = mix(uMidSkyCol, vec3(0.07, 0.14, 0.25), uStorm * 0.75);
+        vec3 horizon = mix(uHorizonCol, vec3(0.13, 0.23, 0.34), uStorm * 0.72);
+        vec3 deepBelow = mix(vec3(0.03, 0.14, 0.26), vec3(0.01, 0.04, 0.10), uNight);
 
         vec3 col = mix(horizon, midSky, smoothstep(0.0, 0.28, max(h, 0.0)));
-        col = mix(col, zenith, smoothstep(0.25, 0.85, max(h, 0.0)));
+        col = mix(col, zenith, smoothstep(0.22, 0.85, max(h, 0.0)));
         if (dir.y < 0.0) {
-          col = mix(horizon * 0.7, deepBelow, smoothstep(0.0, -0.18, dir.y));
+          col = mix(horizon * 0.36, deepBelow, smoothstep(0.0, -0.14, dir.y));
         }
 
-        // Sun glow & crisp solar disk
+        // Stars & crisp glowing moon during CLEAR night (fade cleanly behind clouds/storm — soft dots, zero square blocks!)
+        float starClear = (1.0 - smoothstep(0.35, 0.85, uCloudCover)) * (1.0 - uStorm);
+        if (uNight > 0.05 && starClear > 0.02 && dir.y > 0.02) {
+          vec2 sGrid = dir.xz / (dir.y + 0.35) * 115.0;
+          vec2 suv = floor(sGrid);
+          vec2 sf = fract(sGrid) - 0.5;
+          float sHash = hash(suv);
+          if (sHash > 0.990) {
+            float dStar = length(sf - (vec2(fract(sHash * 13.7), fract(sHash * 29.3)) - 0.5) * 0.45);
+            float dotStar = smoothstep(0.24, 0.04, dStar);
+            float twinkle = 0.55 + 0.45 * sin(uTime * 2.8 + sHash * 900.0);
+            float starAlpha = smoothstep(0.02, 0.22, dir.y) * twinkle * uNight * starClear * dotStar;
+            col += mix(vec3(0.75, 0.88, 1.0), vec3(1.0, 0.92, 0.78), fract(sHash * 17.0)) * starAlpha * 1.25;
+          }
+          // Soft aurora ribbon shimmer at night!
+          float aur = sin(dir.x * 5.0 + uTime * 0.35) * cos(dir.z * 4.0 - uTime * 0.25) * 0.5 + 0.5;
+          float aurBand = smoothstep(0.18, 0.42, dir.y) * smoothstep(0.78, 0.42, dir.y) * pow(aur, 3.0);
+          col += mix(vec3(0.08, 0.85, 0.72), vec3(0.45, 0.42, 0.98), aur) * aurBand * uNight * starClear * 0.22;
+        }
+
+        // Solar / Lunar glow & crisp disc (completely obscured under dense overcast/storm!)
         float sunAmt = max(dot(dir, normalize(uSunDir)), 0.0);
-        col += vec3(1.0, 0.76, 0.45) * pow(sunAmt, 10.0) * 0.42;
-        col += vec3(1.0, 0.96, 0.84) * smoothstep(0.9965, 0.9992, sunAmt) * 1.4;
+        float discFade = (1.0 - smoothstep(0.2, 0.85, uStorm)) * (1.0 - smoothstep(0.55, 0.90, uCloudCover));
+        col += uSunColor * pow(sunAmt, mix(8.5, 16.0, uNight)) * mix(0.42, 0.24, uNight) * discFade;
+        col += mix(vec3(1.0, 0.94, 0.82), vec3(0.86, 0.94, 1.0), uNight) * smoothstep(0.9968, 0.9992, sunAmt) * mix(1.1, 0.95, uNight) * discFade;
 
-        // Soft drifting coastal clouds above horizon
-        if (dir.y > 0.03) {
-          vec2 cuv = dir.xz / (dir.y + 0.18) * 1.55 + vec2(uTime * 0.008, uTime * 0.003);
+        // Stylized soft layered clouds responding to weather cloud cover & wind speed
+        if (dir.y > 0.02) {
+          vec2 cuv = dir.xz / (dir.y + 0.19) * 1.45 + vec2(uTime * uCloudSpeed, uTime * uCloudSpeed * 0.45);
           float c1 = noise(cuv);
-          float c2 = noise(cuv * 2.1 + 3.7);
-          float cloud = smoothstep(0.56, 0.82, c1 * 0.65 + c2 * 0.35);
-          float fade = smoothstep(0.03, 0.18, dir.y) * smoothstep(0.92, 0.35, dir.y);
-          vec3 cloudCol = mix(vec3(1.0, 0.95, 0.9), vec3(1.0, 0.85, 0.68), pow(sunAmt, 3.0));
-          col = mix(col, cloudCol, cloud * fade * 0.58);
+          float c2 = noise(cuv * 2.25 + 3.7);
+          float c3 = noise(cuv * 4.3 - 1.4);
+          float nVal = c1 * 0.58 + c2 * 0.30 + c3 * 0.12;
+          float lo = mix(0.72, 0.26, clamp(uCloudCover, 0.0, 1.0));
+          float hi = mix(0.94, 0.62, clamp(uCloudCover, 0.0, 1.0));
+          float cloud = smoothstep(lo, hi, nVal);
+          float fade = smoothstep(0.02, 0.16, dir.y) * smoothstep(0.96, 0.34, dir.y);
+          vec3 litCloud = mix(uCloudColor, uSunColor * 1.05, pow(sunAmt, 2.6) * (1.0 - uStorm * 0.8) * 0.55);
+          vec3 stormCloud = vec3(0.20, 0.27, 0.37);
+          vec3 finalCloud = mix(litCloud, stormCloud, uStorm * 0.65);
+          finalCloud += vec3(0.78, 0.88, 1.0) * uLightning * 0.9 * (0.4 + 0.6 * c2);
+          col = mix(col, finalCloud, cloud * fade * mix(0.32, 0.9, uCloudCover));
         }
 
+        // Dramatic sky-wide lightning sheet illumination
+        col += vec3(0.68, 0.82, 1.0) * uLightning * 0.48 * smoothstep(-0.08, 0.55, dir.y);
+
+        col = mix(col, uWaterFog, uUnderwater);
         gl_FragColor = vec4(col, 1.0);
       }
     `,
@@ -79,31 +137,65 @@ export function createSkyDome(): THREE.ShaderMaterial {
 }
 
 /**
- * Dual-sided animated ocean surface:
- * - Above water: sparkling golden-hour turquoise waves with Fresnel sky reflections & pilings foam.
- * - Below water: shimmering Snell's window looking up toward the golden sky & pier silhouette!
+ * Dual-sided animated ocean surface synchronized with JS `waveHeightAt(x, z, time, weather)`!
+ * Features:
+ * - Weather-coupled wave height, wind direction, choppiness & whitecap foam
+ * - Expanding procedural raindrop ripples during drizzle/rain/thunderstorm!
+ * - Lightning specular glare & moonpath shimmer at night
+ * - Animated beach swash waves washing further up the sand during storms
+ * - Smooth Snell's window looking up from underwater (no harsh white horizon stripe!)
  */
 export function createOceanSurfaceMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     transparent: true,
-    side: THREE.DoubleSide,
+    side: THREE.FrontSide,
     depthWrite: false,
     uniforms: {
       uTime: { value: 0 },
+      uWavePhase: { value: 0 },
+      uWaveAmp: { value: 1.0 },
+      uChop: { value: 0.0 },
+      uWindDir: { value: new THREE.Vector2(0.82, 0.57) },
+      uFoamBoost: { value: 0.0 },
+      uRain: { value: 0.0 },
+      uNight: { value: 0.0 },
+      uCloudCover: { value: 0.42 },
+      uLightning: { value: 0.0 },
       uSunDir: { value: SUN_DIRECTION.clone() },
+      uSunColor: { value: new THREE.Color('#ffda9e') },
+      uSkyReflCol: { value: new THREE.Color('#528ee0') },
+      uShallowCol: { value: new THREE.Color('#14adc7') },
+      uDeepCol: { value: new THREE.Color('#0a3885') },
       uCameraPos: { value: new THREE.Vector3() },
+      uCamUnderwater: { value: 0.0 },
+      uFogColor: { value: new THREE.Color('#0c5e7c') },
+      uFogNear: { value: 26 },
+      uFogFar: { value: 158 },
     },
     vertexShader: /* glsl */ `
-      uniform float uTime;
+      uniform float uWavePhase;
+      uniform float uWaveAmp;
+      uniform float uChop;
+      uniform vec2 uWindDir;
       varying vec3 vWorldPos;
       varying float vWaveHeight;
 
       void main() {
         vec4 wp = modelMatrix * vec4(position, 1.0);
-        float w1 = sin(wp.x * 0.18 + uTime * 1.25) * cos(wp.z * 0.14 + uTime * 0.95) * 0.24;
-        float w2 = sin((wp.x * 0.34 - wp.z * 0.28) + uTime * 1.85) * 0.11;
-        float w3 = cos(wp.x * 0.62 + wp.z * 0.52 - uTime * 2.15) * 0.045;
-        float h = w1 + w2 + w3;
+        float p = uWavePhase;
+        float windProj = dot(wp.xz, uWindDir);
+        float crossProj = -wp.x * uWindDir.y + wp.z * uWindDir.x;
+
+        float w1 = sin(wp.x * 0.11 + p * 1.15) * cos(wp.z * 0.095 + p * 0.92) * 0.30 * uWaveAmp;
+        float w2 = sin(windProj * 0.16 - p * 1.65 + crossProj * 0.06) * (0.14 + uChop * 0.16) * uWaveAmp;
+        float w3 = cos(wp.x * 0.24 + wp.z * 0.21 - p * 1.95) * (0.04 + uChop * 0.06) * uWaveAmp;
+        float r = length(wp.xz);
+        float stormBoost = r > 195.0 ? min(0.95, ((r - 195.0) / 48.0) * 0.85) : 0.0;
+        float ang = atan(wp.z, wp.x);
+        float stormWave = stormBoost > 0.0 ? sin(r * 0.14 - p * 3.0 + ang * 3.0) * stormBoost : 0.0;
+        float raw = w1 + w2 + w3;
+        float crestSharpen = (uChop > 0.01 && raw > 0.0) ? pow(raw, 1.4) * uChop * 0.04 : 0.0;
+        float h = raw + crestSharpen + stormWave;
         wp.y += h;
         vWaveHeight = h;
         vWorldPos = wp.xyz;
@@ -112,82 +204,166 @@ export function createOceanSurfaceMaterial(): THREE.ShaderMaterial {
     `,
     fragmentShader: /* glsl */ `
       uniform float uTime;
+      uniform float uWavePhase;
+      uniform float uWaveAmp;
+      uniform float uChop;
+      uniform vec2 uWindDir;
+      uniform float uFoamBoost;
+      uniform float uRain;
+      uniform float uNight;
+      uniform float uCloudCover;
+      uniform float uLightning;
       uniform vec3 uSunDir;
+      uniform vec3 uSunColor;
+      uniform vec3 uSkyReflCol;
+      uniform vec3 uShallowCol;
+      uniform vec3 uDeepCol;
       uniform vec3 uCameraPos;
+      uniform float uCamUnderwater;
+      uniform vec3 uFogColor;
+      uniform float uFogNear;
+      uniform float uFogFar;
       varying vec3 vWorldPos;
       varying float vWaveHeight;
 
       float waveRipple(vec2 p, float t) {
-        return sin(p.x * 0.7 + t * 1.8) * cos(p.y * 0.65 - t * 1.4) * 0.5
-             + sin(p.x * 1.6 - p.y * 1.3 + t * 2.5) * 0.25
-             + cos(p.x * 3.1 + p.y * 2.7 - t * 3.2) * 0.12;
+        float scale = 1.0 + uChop * 0.72;
+        return (sin(p.x * 0.55 + t * 1.7) * cos(p.y * 0.5 - t * 1.35) * 0.5
+              + sin(p.x * 1.4 - p.y * 1.1 + t * 2.3) * 0.26
+              + cos(p.x * 2.7 + p.y * 2.2 - t * 2.9) * 0.14) * scale;
+      }
+
+      float hash21(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+
+      // Fine, realistic expanding raindrop rings (delicate concentric ripples, NOT thick chalky donuts!)
+      float rainRipples(vec2 p, float t) {
+        vec2 g = p * 1.65;
+        vec2 cell = floor(g);
+        vec2 f = fract(g) - 0.5;
+        float rSum = 0.0;
+        for (int ox = -1; ox <= 1; ox++) {
+          for (int oy = -1; oy <= 1; oy++) {
+            vec2 id = cell + vec2(float(ox), float(oy));
+            float h = hash21(id);
+            vec2 off = (vec2(h, fract(h * 17.3)) - 0.5) * 0.72 + vec2(float(ox), float(oy));
+            float phase = fract(t * (1.35 + h * 0.95) + h * 7.13);
+            float d = length(f - off);
+            float ring = smoothstep(0.032, 0.0, abs(d - phase * 0.36));
+            rSum += ring * (1.0 - phase) * (1.0 - phase) * 0.72;
+          }
+        }
+        return clamp(rSum, 0.0, 1.0);
       }
 
       void main() {
         vec2 p = vWorldPos.xz;
-        float e = 0.25;
-        float h0 = waveRipple(p, uTime);
-        float hx = waveRipple(p + vec2(e, 0.0), uTime);
-        float hz = waveRipple(p + vec2(0.0, e), uTime);
-        vec3 n = normalize(vec3((h0 - hx) * 0.95, 1.0, (h0 - hz) * 0.95));
+        float r = length(p);
+        float e = 0.28;
+        float h0 = waveRipple(p, uWavePhase);
+        float hx = waveRipple(p + vec2(e, 0.0), uWavePhase);
+        float hz = waveRipple(p + vec2(0.0, e), uWavePhase);
+        float rainDistFade = smoothstep(68.0, 8.0, length(p - uCameraPos.xz));
+        float rr = uRain > 0.02 ? rainRipples(p, uTime) * uRain * rainDistFade : 0.0;
+        vec3 n = normalize(vec3((h0 - hx) * 0.9 + rr * 0.12, 1.0, (h0 - hz) * 0.9 + rr * 0.12));
 
         vec3 toCam = uCameraPos - vWorldPos;
         float dist = length(toCam);
         vec3 viewDir = toCam / max(dist, 0.001);
-        bool underwater = uCameraPos.y < 0.0;
+        bool underwater = uCamUnderwater > 0.5;
 
-        float crest = smoothstep(0.14, 0.34, vWaveHeight + h0 * 0.12);
+        // Normalize wave height by wave amplitude so storm whitecaps hug only the crisp upper crests (no white snow slabs!)
+        float normWaveH = vWaveHeight / max(uWaveAmp, 0.65);
+        float crestThresh = mix(0.42, 0.28, clamp(uFoamBoost, 0.0, 1.0));
+        float crest = smoothstep(crestThresh, crestThresh + 0.34, normWaveH + h0 * (0.14 + uChop * 0.08));
 
         if (!underwater) {
-          float fresnel = pow(1.0 - max(dot(viewDir, n), 0.0), 3.4);
-          vec3 deepCol = vec3(0.02, 0.34, 0.52);
-          vec3 shallowCol = vec3(0.08, 0.67, 0.74);
-          vec3 skyRefl = mix(vec3(0.45, 0.80, 0.95), vec3(1.0, 0.85, 0.68), pow(max(dot(reflect(-viewDir, n), normalize(uSunDir)), 0.0), 4.0));
-          float lagoonMask = smoothstep(42.0, 4.0, length(p));
-          vec3 waterCol = mix(deepCol, shallowCol, lagoonMask * 0.68 + crest * 0.22);
-          vec3 col = mix(waterCol, skyRefl, clamp(fresnel * 0.85 + 0.12, 0.0, 0.9));
+          float fresnel = pow(1.0 - max(dot(viewDir, n), 0.0), 3.1);
+          float lagoonMask = smoothstep(145.0, 26.0, r);
+          float stormMask = smoothstep(188.0, 234.0, r);
 
-          // Sun glitter path across the ocean ripples
+          vec3 stormCol = vec3(0.03, 0.09, 0.20);
+          vec3 skyRefl = mix(
+            uSkyReflCol,
+            uSunColor,
+            pow(max(dot(reflect(-viewDir, n), normalize(uSunDir)), 0.0), 3.8) * (1.0 - uCloudCover * 0.7)
+          );
+          vec3 waterCol = mix(uDeepCol, uShallowCol, lagoonMask * 0.72 + crest * 0.18);
+          waterCol = mix(waterCol, stormCol, stormMask * 0.82);
+          vec3 col = mix(waterCol, skyRefl, clamp(fresnel * 0.78 + 0.1, 0.0, 0.86));
+
+          // Sun / Moon glitter path
           vec3 halfVec = normalize(normalize(uSunDir) + viewDir);
-          float spec = pow(max(dot(n, halfVec), 0.0), 96.0);
-          col += vec3(1.0, 0.95, 0.82) * spec * 1.45;
+          float spec = pow(max(dot(n, halfVec), 0.0), mix(84.0, 52.0, uNight));
+          col += uSunColor * spec * mix(1.15, 0.85, uNight) * (1.0 - stormMask * 0.8) * (1.0 - uCloudCover * 0.72);
+          // Lightning subtle wet-specular sheen across choppy waves (preserves dark moody storm sea!)
+          col += vec3(0.62, 0.78, 0.96) * uLightning * (0.09 + crest * 0.16);
 
-          // Animated shoreline foam near lighthouse island (23, 2) + pier pilings
-          float islandDist = length(p - vec2(23.0, 2.0));
-          float foamRing = smoothstep(10.0, 6.4, islandDist) * smoothstep(3.8, 6.0, islandDist);
-          float foamNoise = smoothstep(0.08, 0.58, sin(islandDist * 3.8 - uTime * 2.3) * 0.5 + 0.5 + h0 * 0.34);
+          // Animated shoreline contour foam around sandy beach island (38, 12) + swash lines amplified by wave height!
+          vec2 beachDiff = (p - vec2(38.0, 12.0)) / vec2(22.0, 25.0);
+          float beachEll = length(beachDiff);
+          float swashReach = 1.32 + uWaveAmp * 0.14;
+          float swashWave = sin(beachEll * 18.0 - uWavePhase * 2.8 + h0 * 2.0) * 0.5 + 0.5;
+          float shoreLine = smoothstep(swashReach, 0.94, beachEll) * smoothstep(0.66, 0.92, beachEll);
+          float shoreGlow = smoothstep(1.08, 0.96, beachEll) * smoothstep(0.86, 0.96, beachEll);
+          float beachFoam = shoreLine * smoothstep(0.42, 0.84, swashWave) * (0.65 + uFoamBoost * 0.25) + shoreGlow * 0.85;
+
+          // Pier pilings subtle foam rings
           float pierFoam = 0.0;
-          for (int i = 0; i < 5; i++) {
-            float px = -1.6 + float(i) * 4.0;
+          for (int i = 0; i < 6; i++) {
+            float px = -1.6 + float(i) * 4.4;
             float d1 = length(p - vec2(px, -2.05));
             float d2 = length(p - vec2(px, 2.05));
-            float ring1 = smoothstep(0.92, 0.34, d1) * smoothstep(0.18, 0.34, d1);
-            float ring2 = smoothstep(0.92, 0.34, d2) * smoothstep(0.18, 0.34, d2);
-            float ripple = 0.65 + 0.35 * sin(uTime * 2.6 + float(i) * 1.1 - min(d1, d2) * 5.0);
-            pierFoam = max(pierFoam, (ring1 + ring2) * ripple);
+            float ring1 = smoothstep(0.95, 0.34, d1) * smoothstep(0.18, 0.34, d1);
+            float ring2 = smoothstep(0.95, 0.34, d2) * smoothstep(0.18, 0.34, d2);
+            pierFoam = max(pierFoam, (ring1 + ring2) * (0.65 + 0.35 * sin(uWavePhase * 2.6 + float(i))));
           }
-          float totalFoam = clamp(foamRing * foamNoise * 0.72 + pierFoam * 0.46 + crest * 0.18, 0.0, 0.85);
-          col = mix(col, vec3(0.94, 0.99, 1.0), totalFoam);
 
-          // Distance horizon blend
-          float fogAmt = smoothstep(75.0, 210.0, dist);
-          col = mix(col, vec3(0.84, 0.85, 0.79), fogAmt * 0.65);
+          // Bioluminescent crest sparkles at night!
+          float nightBio = uNight * smoothstep(0.2, 0.75, crest + beachFoam * 0.4);
+          col += vec3(0.08, 0.92, 0.98) * nightBio * 0.58;
 
-          float alpha = mix(0.92, 0.99, clamp(fresnel + fogAmt, 0.0, 1.0));
+          // Outer swirling storm maelstrom foam spiral!
+          float ang = atan(p.y, p.x);
+          float spiral = sin(ang * 7.0 + r * 0.24 - uWavePhase * 3.6) * 0.5 + 0.5;
+          float vortexFoam = stormMask * smoothstep(0.48, 0.92, spiral) * 0.72;
+
+          float whitecap = crest * (0.10 + uFoamBoost * 0.38);
+          float totalFoam = clamp(beachFoam + pierFoam * 0.5 + whitecap + vortexFoam + rr * 0.14, 0.0, 0.86);
+          vec3 foamBase = mix(vec3(0.58, 0.86, 0.96), vec3(0.84, 0.91, 0.96), clamp(shoreGlow + vortexFoam + uLightning * 0.32, 0.0, 1.0));
+          foamBase = mix(foamBase, vec3(0.32, 0.46, 0.60), max(uNight * 0.50, uFoamBoost * 0.48));
+          col = mix(col, foamBase, totalFoam);
+
+          // Fog / horizon blend matching current weather!
+          float fogAmt = smoothstep(uFogNear * 0.85, uFogFar * 1.15, dist);
+          vec3 hCol = mix(uFogColor, vec3(0.10, 0.18, 0.28), stormMask * 0.65);
+          col = mix(col, hCol, clamp(fogAmt * 0.88, 0.0, 0.96));
+
+          float alpha = mix(0.88, 0.99, clamp(fresnel + stormMask * 0.4 + fogAmt, 0.0, 1.0));
           gl_FragColor = vec4(col, alpha);
         } else {
-          // Looking UP from underwater -> Snell's Window!
+          // Looking UP from underwater -> smooth organic Snell's Window blended seamlessly into water fog!
+          // Fixes the harsh bright white/blue horizontal band near the horizon!
           vec3 downN = -n;
           float cosTheta = max(dot(viewDir, downN), 0.0);
-          float snell = smoothstep(0.42, 0.84, cosTheta);
-          vec3 darkMirror = vec3(0.02, 0.25, 0.39);
-          vec3 skyTransmit = mix(vec3(0.32, 0.86, 0.96), vec3(1.0, 0.95, 0.82), pow(max(dot(normalize(-toCam), normalize(uSunDir)), 0.0), 6.0));
-          vec3 col = mix(darkMirror, skyTransmit, snell);
-          col += vec3(0.75, 0.98, 1.0) * smoothstep(0.32, 0.7, h0) * 0.24;
+          float snell = smoothstep(0.42, 0.86, cosTheta);
+          vec3 darkMirror = uFogColor * mix(0.84, 0.96, uCloudCover);
+          vec3 skyBase = mix(vec3(0.18, 0.62, 0.78), vec3(0.08, 0.20, 0.34), max(uCloudCover * 0.75, uNight * 0.85));
+          vec3 sunGlow = uSunColor * pow(max(dot(normalize(-toCam), normalize(uSunDir)), 0.0), 8.0) * 0.35 * (1.0 - uCloudCover * 0.8) * (1.0 - uNight * 0.7);
+          vec3 skyTransmit = skyBase + sunGlow + vec3(0.65, 0.82, 1.0) * uLightning * 0.75;
+          vec3 col = mix(darkMirror, skyTransmit, snell * mix(0.68, 0.36, max(uCloudCover * 0.6, uNight * 0.5)));
 
-          float distFade = smoothstep(14.0, 96.0, dist);
-          col = mix(col, vec3(0.024, 0.30, 0.42), distFade * 0.92);
-          float alpha = mix(0.92, 0.56, snell) * (1.0 - distFade * 0.22);
+          // Delicate raindrop impact ripples visible from beneath the surface!
+          col += vec3(0.55, 0.85, 0.96) * rr * 0.14;
+          col += vec3(0.45, 0.80, 0.90) * smoothstep(0.32, 0.7, h0) * 0.08 * (1.0 - smoothstep(0.0, 1.0, dist / max(uFogFar, 1.0)));
+
+          // Tighter horizontal distance fade suppresses any bright horizon band right above the reef!
+          float distFade = smoothstep(uFogNear * 0.45, uFogFar * 0.52, dist);
+          col = mix(col, uFogColor, clamp(distFade, 0.0, 1.0));
+          float alpha = mix(mix(0.95, 0.78, snell), 1.0, distFade);
           gl_FragColor = vec4(col, alpha);
         }
       }
@@ -196,17 +372,20 @@ export function createOceanSurfaceMaterial(): THREE.ShaderMaterial {
 }
 
 /**
- * Custom seabed terrain shader with sandy ripples, coral rock cliff coloring,
- * animated dual-layer Voronoi-style underwater caustics, and depth-based indigo abyss blend.
+ * Stylized natural seabed & beach shader coupled to weather caustics, sun tint, night & lightning!
  */
 export function createSeabedMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
       uTime: { value: 0 },
       uSunDir: { value: SUN_DIRECTION.clone() },
-      uFogColor: { value: new THREE.Color('#064e6c') },
-      uFogNear: { value: 18 },
-      uFogFar: { value: 112 },
+      uSunColor: { value: new THREE.Color('#f5e0c2') },
+      uCausticMul: { value: 1.0 },
+      uNight: { value: 0.0 },
+      uLightning: { value: 0.0 },
+      uFogColor: { value: new THREE.Color('#074666') },
+      uFogNear: { value: 26 },
+      uFogFar: { value: 155 },
     },
     vertexShader: /* glsl */ `
       varying vec3 vWorldPos;
@@ -224,6 +403,10 @@ export function createSeabedMaterial(): THREE.ShaderMaterial {
     fragmentShader: /* glsl */ `
       uniform float uTime;
       uniform vec3 uSunDir;
+      uniform vec3 uSunColor;
+      uniform float uCausticMul;
+      uniform float uNight;
+      uniform float uLightning;
       uniform vec3 uFogColor;
       uniform float uFogNear;
       uniform float uFogFar;
@@ -232,40 +415,12 @@ export function createSeabedMaterial(): THREE.ShaderMaterial {
       varying vec3 vNormalW;
       varying float vDist;
 
-      vec2 hash22(vec2 p) {
-        p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
-        return fract(sin(p) * 43758.5453);
-      }
-
-      float voronoiCaustic(vec2 uv, float t) {
-        // Organic water-warped coordinates break up rigid polygon honeycomb lines into real dappled ocean webs!
-        vec2 warp = vec2(
-          sin(uv.y * 1.35 + t * 0.42) * 0.26 + cos(uv.x * 0.85 - t * 0.28) * 0.16,
-          cos(uv.x * 1.25 - t * 0.36) * 0.26 + sin(uv.y * 0.92 + t * 0.32) * 0.16
-        );
-        vec2 p = uv + warp;
-        vec2 n = floor(p);
-        vec2 f = fract(p);
-        float d1 = 8.0;
-        float d2 = 8.0;
-        for (int j = -1; j <= 1; j++) {
-          for (int i = -1; i <= 1; i++) {
-            vec2 g = vec2(float(i), float(j));
-            vec2 o = hash22(n + g);
-            o = 0.5 + 0.44 * sin(t * 0.95 + 6.2831 * o);
-            vec2 r = g + o - f;
-            float d = dot(r, r);
-            if (d < d1) {
-              d2 = d1;
-              d1 = d;
-            } else if (d < d2) {
-              d2 = d;
-            }
-          }
-        }
-        float edge = clamp(sqrt(d2) - sqrt(d1), 0.0, 1.0);
-        // Fine soft sunlit filaments rather than thick bright bathroom-tile hexagons!
-        return pow(1.0 - smoothstep(0.0, 0.34, edge), 2.8);
+      float softCaustic(vec2 p, float t) {
+        float a = sin(p.x * 0.42 + t * 0.72 + sin(p.y * 0.35 - t * 0.5) * 1.6);
+        float b = cos(p.y * 0.38 - t * 0.65 + cos(p.x * 0.31 + t * 0.48) * 1.5);
+        float c = sin((p.x + p.y) * 0.28 + t * 0.55);
+        float v = abs(a + b + c * 0.5) / 2.5;
+        return pow(clamp(1.0 - v, 0.0, 1.0), 3.6);
       }
 
       void main() {
@@ -273,70 +428,68 @@ export function createSeabedMaterial(): THREE.ShaderMaterial {
         float y = vWorldPos.y;
         float slope = 1.0 - clamp(n.y, 0.0, 1.0);
 
-        // Warm tropical reef sand & sunlit teal mid-depth gradients
-        vec3 shallowSand = vec3(0.84, 0.77, 0.58);
-        vec3 midSand = vec3(0.38, 0.56, 0.52);
-        vec3 deepSilt = vec3(0.05, 0.13, 0.25);
-        vec3 rockCol = vec3(0.22, 0.31, 0.34);
-        vec3 coastalGrass = vec3(0.20, 0.45, 0.22);
+        vec3 wetSand = vec3(0.50, 0.40, 0.30);
+        vec3 shallowSand = vec3(0.32, 0.50, 0.48);
+        vec3 midSand = vec3(0.16, 0.36, 0.42);
+        vec3 deepSilt = vec3(0.04, 0.10, 0.22);
+        vec3 rockCol = vec3(0.20, 0.28, 0.36);
 
-        // Layered sand ripples + fine sediment grain
-        float rA = sin(vWorldPos.x * 0.92 + vWorldPos.z * 0.38 + sin(vWorldPos.z * 0.22) * 1.9);
-        float rB = sin(vWorldPos.x * 2.1 - vWorldPos.z * 0.95) * 0.35;
-        float ripple = (rA + rB) * 0.045;
+        float ripple = (sin(vWorldPos.x * 0.85 + vWorldPos.z * 0.32) + sin(vWorldPos.x * 1.9 - vWorldPos.z * 0.8) * 0.35) * 0.025;
 
-        vec3 baseCol = mix(midSand, shallowSand, smoothstep(-14.5, -2.5, y));
-        baseCol = mix(deepSilt, baseCol, smoothstep(-35.0, -14.0, y));
+        vec3 baseCol = mix(midSand, shallowSand, smoothstep(-13.5, -2.5, y));
+        baseCol = mix(deepSilt, baseCol, smoothstep(-40.0, -14.5, y));
         baseCol += ripple;
 
-        // Subtle biome sand tinting for visual identity across zones
-        float kelpMask = smoothstep(32.0, 8.0, length(vWorldPos.xz - vec2(-50.0, 22.0)));
-        baseCol = mix(baseCol, vec3(0.16, 0.38, 0.30), kelpMask * 0.45);
-        float eduMask = smoothstep(28.0, 8.0, length(vWorldPos.xz - vec2(48.0, 26.0)));
-        baseCol = mix(baseCol, vec3(0.34, 0.36, 0.48), eduMask * 0.38);
-        float achMask = smoothstep(28.0, 8.0, length(vWorldPos.xz - vec2(44.0, -30.0)));
-        baseCol = mix(baseCol, vec3(0.32, 0.44, 0.48), achMask * 0.35);
+        float kelpMask = smoothstep(42.0, 10.0, length(vWorldPos.xz - vec2(-66.0, 30.0)));
+        baseCol = mix(baseCol, vec3(0.14, 0.38, 0.30), kelpMask * 0.48);
+        float eduMask = smoothstep(36.0, 9.0, length(vWorldPos.xz - vec2(72.0, 46.0)));
+        baseCol = mix(baseCol, vec3(0.34, 0.32, 0.50), eduMask * 0.42);
+        float achMask = smoothstep(34.0, 8.0, length(vWorldPos.xz - vec2(58.0, -42.0)));
+        baseCol = mix(baseCol, vec3(0.32, 0.42, 0.52), achMask * 0.36);
 
-        // Steep underwater cliffs become dark layered reef rock
-        baseCol = mix(baseCol, rockCol, smoothstep(0.18, 0.50, slope));
+        float caveDist = length(vWorldPos.xz - vec2(132.0, -108.0));
+        float caveMask = smoothstep(34.0, 16.0, caveDist);
+        baseCol = mix(baseCol, vec3(0.10, 0.20, 0.30), caveMask * 0.72);
+        baseCol = mix(baseCol, rockCol, smoothstep(0.18, 0.48, slope));
 
-        // Above-water islands get warm beach sand + coastal rock + grassy tops
-        if (y > -0.8) {
-          vec3 drySand = vec3(0.88, 0.78, 0.56);
-          baseCol = mix(baseCol, drySand, smoothstep(-0.8, 1.1, y));
-          vec3 grassMix = mix(coastalGrass, vec3(0.34, 0.36, 0.33), smoothstep(0.28, 0.62, slope));
-          baseCol = mix(baseCol, grassMix, smoothstep(1.6, 3.8, y));
+        if (y > -0.65) {
+          float sandGrain = sin(vWorldPos.x * 5.2 + vWorldPos.z * 3.9) * cos(vWorldPos.x * 3.1 - vWorldPos.z * 4.7) * 0.02;
+          baseCol = mix(baseCol, wetSand * 0.92, smoothstep(-0.65, 0.25, y));
+          baseCol = mix(baseCol, vec3(0.84, 0.69, 0.44) + sandGrain, smoothstep(0.25, 1.45, y));
+          vec3 topMix = mix(vec3(0.22, 0.50, 0.22), vec3(0.32, 0.33, 0.37), smoothstep(0.24, 0.56, slope));
+          baseCol = mix(baseCol, topMix, smoothstep(2.1, 4.3, y));
+          baseCol = mix(baseCol, vec3(0.28, 0.30, 0.34), smoothstep(9.5, 16.5, y) * 0.85);
         }
 
-        // Diffuse sunlight + subtle ripple shadow relief
         float ndl = max(dot(n, normalize(uSunDir)), 0.0);
-        vec3 lit = baseCol * (0.42 + ndl * 0.66);
+        vec3 shadowTint = mix(vec3(0.40, 0.48, 0.64), vec3(0.16, 0.22, 0.38), uNight * 0.7);
+        vec3 sunTint = mix(uSunColor, vec3(0.65, 0.80, 1.0), uLightning * 0.6);
+        vec3 lit = baseCol * mix(shadowTint, sunTint, clamp(ndl * 0.88 + 0.14, 0.0, 1.0));
+        lit += vec3(0.38, 0.52, 0.72) * uLightning * (y > 0.0 ? 0.45 : 0.16 * smoothstep(-24.0, -1.0, y));
 
-        // Soft organic warped sunlit caustics (no rigid polygonal tile grid!)
-        if (y < 0.1) {
-          float depthFade = smoothstep(-32.0, -4.5, y) * smoothstep(0.0, -1.2, y);
-          float c1 = voronoiCaustic(vWorldPos.xz * 0.28 + vec2(uTime * 0.05, -uTime * 0.04), uTime);
-          float dapple = 0.58 + 0.42 * sin(vWorldPos.x * 0.22 + uTime * 0.5) * cos(vWorldPos.z * 0.19 - uTime * 0.42);
-          float cFacing = smoothstep(0.42, 0.96, n.y);
-          float distSoft = 1.0 - smoothstep(32.0, 92.0, vDist) * 0.72;
-          vec3 causticCol = mix(vec3(0.35, 0.90, 0.98), vec3(0.95, 0.99, 0.88), c1);
-          lit += causticCol * c1 * dapple * depthFade * cFacing * distSoft * 0.34;
+        if (y < 0.05) {
+          float depthFade = smoothstep(-32.0, -3.5, y) * smoothstep(0.0, -0.8, y) * (1.0 - caveMask);
+          float c = softCaustic(vWorldPos.xz * 0.88 + vec2(uTime * 0.12, -uTime * 0.08), uTime);
+          float cFacing = smoothstep(0.45, 0.96, n.y);
+          lit += mix(vec3(0.32, 0.74, 0.88), uSunColor * 0.85, 0.2) * c * depthFade * cFacing * (0.28 * uCausticMul + uLightning * 0.35);
 
-          // Subtle turquoise water color absorption with depth
-          float absorb = smoothstep(-2.0, -34.0, y);
-          lit = mix(lit, vec3(0.025, 0.14, 0.28), absorb * 0.48);
+          float absorb = smoothstep(-3.0, -44.0, y);
+          lit = mix(lit, vec3(0.02, 0.11, 0.26), absorb * 0.52);
 
-          // Bioluminescent subtle cyan vein glow inside the Abyssal Trench (0, -78)
-          float trenchDist = length(vWorldPos.xz - vec2(0.0, -78.0));
-          float vein = smoothstep(0.84, 0.98, sin(vWorldPos.x * 0.42) * cos(vWorldPos.z * 0.42 + uTime * 0.55));
-          lit += vec3(0.06, 0.88, 0.96) * smoothstep(28.0, 6.0, trenchDist) * vein * 0.58;
+          // Bioluminescent sand ripples at night in shallows!
+          float bioGlow = uNight * smoothstep(-10.0, -0.8, y) * smoothstep(0.75, 0.98, sin(vWorldPos.x * 0.6 + uTime * 0.8) * cos(vWorldPos.z * 0.6 - uTime * 0.7));
+          lit += vec3(0.06, 0.88, 0.98) * bioGlow * 0.38;
+
+          float trenchDist = length(vWorldPos.xz - vec2(0.0, -104.0));
+          float vein = smoothstep(0.84, 0.98, sin(vWorldPos.x * 0.38) * cos(vWorldPos.z * 0.38 + uTime * 0.55));
+          lit += vec3(0.08, 0.90, 1.0) * smoothstep(42.0, 8.0, trenchDist) * vein * (0.58 + uNight * 0.35);
+
+          float pool = smoothstep(0.6, 0.96, sin(vWorldPos.x * 0.26 + uTime * 0.4) * cos(vWorldPos.z * 0.26 - uTime * 0.3));
+          lit += vec3(0.18, 0.92, 0.95) * caveMask * pool * 0.32;
         }
 
-        // Apply scene fog smoothly
         float fogFactor = smoothstep(uFogNear, uFogFar, vDist);
-        if (y > 0.2) {
-          fogFactor *= 0.22;
-        }
+        if (y > 0.25) fogFactor *= 0.25;
         vec3 finalCol = mix(lit, uFogColor, clamp(fogFactor, 0.0, 1.0));
         gl_FragColor = vec4(finalCol, 1.0);
       }
@@ -355,6 +508,7 @@ export function createGodRayMaterial(): THREE.ShaderMaterial {
     side: THREE.DoubleSide,
     uniforms: {
       uTime: { value: 0 },
+      uIntensity: { value: 1.0 },
       uColor: { value: new THREE.Color('#67e8f9') },
     },
     vertexShader: /* glsl */ `
@@ -366,13 +520,15 @@ export function createGodRayMaterial(): THREE.ShaderMaterial {
     `,
     fragmentShader: /* glsl */ `
       uniform float uTime;
+      uniform float uIntensity;
       uniform vec3 uColor;
       varying vec2 vUv;
       void main() {
-        float verticalFade = smoothstep(0.0, 0.42, vUv.y) * smoothstep(1.0, 0.62, vUv.y);
+        float verticalFade = smoothstep(0.0, 0.44, vUv.y) * smoothstep(1.0, 0.62, vUv.y);
         float edgeFade = pow(sin(vUv.x * 3.14159265), 1.6);
         float streaks = 0.55 + 0.45 * sin(vUv.x * 16.0 + uTime * 0.55) * cos(vUv.x * 7.0 - uTime * 0.35);
-        float alpha = verticalFade * edgeFade * streaks * 0.26;
+        float alpha = verticalFade * edgeFade * streaks * 0.22 * uIntensity;
+        if (alpha < 0.004) discard;
         gl_FragColor = vec4(uColor, alpha);
       }
     `,
@@ -390,9 +546,9 @@ export function createSwayPlantMaterial(baseColor: string, tipColor: string, swa
       uBaseColor: { value: new THREE.Color(baseColor) },
       uTipColor: { value: new THREE.Color(tipColor) },
       uSwayAmp: { value: swayAmp },
-      uFogColor: { value: new THREE.Color('#064e6c') },
-      uFogNear: { value: 18 },
-      uFogFar: { value: 112 },
+      uFogColor: { value: new THREE.Color('#074666') },
+      uFogNear: { value: 26 },
+      uFogFar: { value: 155 },
     },
     vertexShader: /* glsl */ `
       uniform float uTime;
@@ -448,9 +604,9 @@ export function createSwayFanMaterial(alphaMap: THREE.Texture, swayAmp = 0.22): 
       uTime: { value: 0 },
       uMap: { value: alphaMap },
       uSwayAmp: { value: swayAmp },
-      uFogColor: { value: new THREE.Color('#064e6c') },
-      uFogNear: { value: 18 },
-      uFogFar: { value: 112 },
+      uFogColor: { value: new THREE.Color('#074666') },
+      uFogNear: { value: 26 },
+      uFogFar: { value: 155 },
     },
     vertexShader: /* glsl */ `
       uniform float uTime;
@@ -496,6 +652,58 @@ export function createSwayFanMaterial(alphaMap: THREE.Texture, swayAmp = 0.22): 
         vec3 col = tex.rgb * vColor * mix(0.75, 1.18, vUv.y);
         float f = smoothstep(uFogNear, uFogFar, vDist);
         gl_FragColor = vec4(mix(col, uFogColor, clamp(f, 0.0, 1.0)), tex.a);
+      }
+    `,
+  });
+}
+
+/**
+ * Swirling outer storm maelstrom wall shader (fog-aware so calm lagoon horizons stay seamless!).
+ */
+export function createVortexWallMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    transparent: true,
+    depthWrite: false,
+    uniforms: {
+      uTime: { value: 0 },
+      uFogColor: { value: new THREE.Color('#0c5e7c') },
+      uFogNear: { value: 26 },
+      uFogFar: { value: 158 },
+      uUnderwater: { value: 0 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying float vDist;
+      void main() {
+        vUv = uv;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vDist = -mv.z;
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform vec3 uFogColor;
+      uniform float uFogNear;
+      uniform float uFogFar;
+      uniform float uUnderwater;
+      varying vec2 vUv;
+      varying float vDist;
+      void main() {
+        float ang = vUv.x * 6.2831853 * 6.0;
+        float swirl = sin(ang + vUv.y * 12.0 - uTime * 3.4) * 0.5 + 0.5;
+        float bands = sin(ang * 2.0 - vUv.y * 8.0 - uTime * 5.2) * 0.5 + 0.5;
+        float foam = smoothstep(0.45, 0.92, swirl * 0.65 + bands * 0.45);
+        float vFade = smoothstep(0.0, 0.16, vUv.y) * smoothstep(1.0, 0.26, vUv.y);
+        vec3 col = mix(vec3(0.03, 0.12, 0.28), vec3(0.58, 0.94, 1.0), foam);
+        float distFade = smoothstep(uFogNear * 0.92, uFogFar * 1.02, vDist);
+        col = mix(col, uFogColor, distFade * mix(0.45, 1.0, uUnderwater));
+        // Hide glowing underwater horizon wall completely until player nears outer storm ring!
+        float alphaVis = mix(1.0, 1.0 - distFade, uUnderwater);
+        float alpha = vFade * (0.34 + foam * 0.56) * alphaVis;
+        if (alpha < 0.01) discard;
+        gl_FragColor = vec4(col, alpha);
       }
     `,
   });

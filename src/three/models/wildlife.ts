@@ -1,435 +1,534 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { mulberry32, seabedHeight } from '../noise';
+import type { PublicationItem } from '../../lib/types';
+import { CAVE_CENTER, CAVE_FLOOR_Y, isInsideCave, mulberry32, seabedHeight } from '../noise';
+
+export interface MessengerCreature {
+  id: string;
+  group: THREE.Group;
+  position: THREE.Vector3;
+  publication: PublicationItem;
+  kind: 'manta' | 'lanternfish';
+  phase: number;
+  cx: number;
+  cz: number;
+  cy: number;
+  rx: number;
+  rz: number;
+  speed: number;
+}
+
+export interface WildlifeUpdateResult {
+  stungByJelly: THREE.Vector3 | null;
+  chasedByPredator: boolean;
+  predatorPush: THREE.Vector3 | null;
+  preyEaten: number;
+}
 
 export interface WildlifeController {
   root: THREE.Group;
-  update: (time: number, dt: number, playerPos: THREE.Vector3) => void;
+  messengers: MessengerCreature[];
+  getJellyInfos: () => { x: number; y: number; z: number; radius: number }[];
+  getPredatorInfos: () => { x: number; y: number; z: number; chasing: boolean }[];
+  update: (time: number, dt: number, playerPos: THREE.Vector3, predatorImmune: boolean, nightAmt?: number, stormAmt?: number) => WildlifeUpdateResult;
   dispose: () => void;
 }
 
-interface SchoolConfig {
-  center: THREE.Vector3;
-  radius: number;
-  count: number;
-  color: string;
-  speed: number;
-  scale: number;
-  verticalSpread?: number;
-}
-
-interface Boid {
-  angle: number;
-  radOffset: number;
-  yOffset: number;
-  speedMul: number;
-  phase: number;
-  fleeOffset: THREE.Vector3;
-  pos: THREE.Vector3;
-}
-
-function prepForMerge(geo: THREE.BufferGeometry): THREE.BufferGeometry {
+function prep(geo: THREE.BufferGeometry): THREE.BufferGeometry {
   const g = geo.index ? geo.toNonIndexed() : geo.clone();
   g.deleteAttribute('uv');
   if (!g.attributes.normal) g.computeVertexNormals();
   return g;
 }
 
-/**
- * Builds a sleek 3D fusiform tropical fish facing +Z (nose at +Z so lookAt aims nose-first).
- */
-function createTropicalFishGeometry(): THREE.BufferGeometry {
-  const body = new THREE.SphereGeometry(0.18, 10, 8);
+function createTropicalFishGeo(): THREE.BufferGeometry {
+  const body = new THREE.SphereGeometry(0.18, 9, 7);
   body.scale(0.56, 0.92, 1.95);
-
-  const dorsalShape = new THREE.Shape();
-  dorsalShape.moveTo(0.14, 0.08);
-  dorsalShape.quadraticCurveTo(-0.04, 0.34, -0.22, 0.14);
-  dorsalShape.lineTo(-0.22, 0.04);
-  dorsalShape.closePath();
-  const dorsal = new THREE.ExtrudeGeometry(dorsalShape, { depth: 0.025, bevelEnabled: false });
-  dorsal.rotateY(-Math.PI / 2);
-  dorsal.translate(0.0125, 0, 0);
-
-  const tailShape = new THREE.Shape();
-  tailShape.moveTo(0, 0.06);
-  tailShape.lineTo(0.28, 0.24);
-  tailShape.quadraticCurveTo(0.16, 0, 0.28, -0.24);
-  tailShape.lineTo(0, -0.06);
-  tailShape.closePath();
-  const tail = new THREE.ExtrudeGeometry(tailShape, { depth: 0.022, bevelEnabled: false });
-  tail.rotateY(-Math.PI / 2);
-  tail.translate(0.011, 0, -0.32);
-
-  const merged = mergeGeometries([prepForMerge(body), prepForMerge(dorsal), prepForMerge(tail)], false);
+  const tail = new THREE.ConeGeometry(0.18, 0.36, 4);
+  tail.rotateX(Math.PI / 2);
+  tail.scale(0.28, 1.0, 1.0);
+  tail.translate(0, 0, -0.36);
+  const merged = mergeGeometries([prep(body), prep(tail)], false)!;
   body.dispose();
-  dorsal.dispose();
   tail.dispose();
-  if (!merged) throw new Error('Failed to merge tropical fish geometry');
   merged.computeVertexNormals();
   return merged;
 }
 
-export function createMarineWildlife(): WildlifeController {
+export function createMarineWildlife(publications: PublicationItem[]): WildlifeController {
   const root = new THREE.Group();
   root.name = 'MarineWildlife';
   const rand = mulberry32(4207);
 
-  // ── 1. Dense Instanced Schooling Fish (10 vibrant schools = 10 draw calls!) ──
-  const schoolConfigs: SchoolConfig[] = [
-    // Right ahead of spawn dancing through Gerbang Profil
-    { center: new THREE.Vector3(-2, -6.4, -19), radius: 5.5, count: 48, color: '#facc15', speed: 0.44, scale: 0.92 },
-    { center: new THREE.Vector3(6, -6.8, -21), radius: 7.5, count: 44, color: '#38bdf8', speed: 0.39, scale: 0.86 },
-    // Shipwreck & Projects amphitheater
-    { center: new THREE.Vector3(-38, -10.5, -28), radius: 13.0, count: 56, color: '#2dd4bf', speed: 0.36, scale: 0.95 },
-    { center: new THREE.Vector3(-50, -11.5, -40), radius: 11.0, count: 46, color: '#fb923c', speed: 0.42, scale: 0.82 },
-    // Crystal Trophy Cavern (Achievements)
-    { center: new THREE.Vector3(40, -11.0, -28), radius: 11.5, count: 50, color: '#fb7185', speed: 0.38, scale: 0.9 },
-    { center: new THREE.Vector3(48, -12.5, -36), radius: 9.5, count: 38, color: '#fde047', speed: 0.46, scale: 0.78 },
-    // Giant Kelp Forest (Experiences)
-    { center: new THREE.Vector3(-48, -11.2, 22), radius: 13.5, count: 52, color: '#4ade80', speed: 0.33, scale: 0.92 },
-    // Ancient Marble Library (Education)
-    { center: new THREE.Vector3(46, -13.0, 26), radius: 11.0, count: 44, color: '#c084fc', speed: 0.34, scale: 0.86 },
-    // Sunlit Social Cove
-    { center: new THREE.Vector3(-2, -5.8, 44), radius: 12.5, count: 48, color: '#e2e8f0', speed: 0.5, scale: 0.8 },
-    // Abyssal Trench glowing lanternfish swarm!
-    { center: new THREE.Vector3(0, -24.0, -76), radius: 14.0, count: 52, color: '#22d3ee', speed: 0.36, scale: 0.82, verticalSpread: 5.5 },
+  // ── 1. Edible Baitfish Schools (+5 XP when eaten!) ──
+  const schoolConfigs = [
+    { cx: -16, cz: -24, cy: -7.5, r: 9, count: 40, color: '#facc15', speed: 0.45 },
+    { cx: -48, cz: -34, cy: -10.5, r: 15, count: 44, color: '#2dd4bf', speed: 0.38 },
+    { cx: 52, cz: -36, cy: -10.8, r: 14, count: 40, color: '#fb7185', speed: 0.4 },
+    { cx: -60, cz: 26, cy: -11.5, r: 16, count: 44, color: '#4ade80', speed: 0.34 },
+    { cx: 60, cz: 32, cy: -13.0, r: 14, count: 38, color: '#c084fc', speed: 0.35 },
+    { cx: -6, cz: 58, cy: -5.5, r: 15, count: 40, color: '#e2e8f0', speed: 0.48 },
+    { cx: 0, cz: -98, cy: -28.0, r: 18, count: 44, color: '#22d3ee', speed: 0.38 },
+    { cx: CAVE_CENTER.x, cz: CAVE_CENTER.z, cy: CAVE_FLOOR_Y + 7, r: 12, count: 28, color: '#f472b6', speed: 0.4 },
   ];
-
-  const fishGeo = createTropicalFishGeometry();
-  const schools: { mesh: THREE.InstancedMesh; cfg: SchoolConfig; boids: Boid[]; mat: THREE.MeshStandardMaterial }[] = [];
+  const fishGeo = createTropicalFishGeo();
   const dummy = new THREE.Object3D();
-  const nextTarget = new THREE.Vector3();
-  const dirVec = new THREE.Vector3();
+  const schools: {
+    mesh: THREE.InstancedMesh;
+    mat: THREE.MeshStandardMaterial;
+    cfg: (typeof schoolConfigs)[0];
+    boids: { angle: number; ro: number; yo: number; phase: number; respawnAt: number; flee: THREE.Vector3; pos: THREE.Vector3 }[];
+  }[] = [];
 
   for (const cfg of schoolConfigs) {
     const mat = new THREE.MeshStandardMaterial({
       color: cfg.color,
       emissive: cfg.color,
-      emissiveIntensity: cfg.center.y < -20 ? 0.65 : 0.24,
-      roughness: 0.32,
-      metalness: 0.22,
+      emissiveIntensity: cfg.cy < -20 ? 0.8 : 0.25,
+      roughness: 0.35,
     });
     const mesh = new THREE.InstancedMesh(fishGeo, mat, cfg.count);
-    mesh.frustumCulled = false; // dynamic schools live far from world origin (0,0,0)
-    const boids: Boid[] = [];
-    const vSpread = cfg.verticalSpread ?? 3.6;
+    mesh.frustumCulled = false;
+    const boids = [];
     for (let i = 0; i < cfg.count; i++) {
-      const bAngle = rand() * Math.PI * 2;
-      const bRadOffset = (rand() - 0.5) * 6.0;
-      const bYOffset = (rand() - 0.5) * vSpread;
-      const r = cfg.radius + bRadOffset;
-      const bx = cfg.center.x + Math.cos(bAngle) * r;
-      const bz = cfg.center.z + Math.sin(bAngle) * r;
-      const by = Math.min(-1.2, Math.max(seabedHeight(bx, bz) + 1.4, cfg.center.y + bYOffset));
-      const pos = new THREE.Vector3(bx, by, bz);
-      dummy.position.copy(pos);
-      dummy.lookAt(cfg.center.x + Math.cos(bAngle + 0.14) * r, by, cfg.center.z + Math.sin(bAngle + 0.14) * r);
-      dummy.scale.setScalar(cfg.scale * 1.18);
-      dummy.updateMatrix();
-      mesh.setMatrixAt(i, dummy.matrix);
       boids.push({
-        angle: bAngle,
-        radOffset: bRadOffset,
-        yOffset: bYOffset,
-        speedMul: 0.84 + rand() * 0.34,
+        angle: rand() * Math.PI * 2,
+        ro: (rand() - 0.5) * 6,
+        yo: (rand() - 0.5) * 4,
         phase: rand() * Math.PI * 2,
-        fleeOffset: new THREE.Vector3(),
-        pos,
+        respawnAt: 0,
+        flee: new THREE.Vector3(),
+        pos: new THREE.Vector3(),
       });
     }
-    mesh.instanceMatrix.needsUpdate = true;
     root.add(mesh);
-    schools.push({ mesh, cfg, boids, mat });
+    schools.push({ mesh, mat, cfg, boids });
   }
 
-  // ── 2. Graceful Manta Rays gliding across major sightlines (6 rays, kept high above badges!) ──
-  const mantaMat = new THREE.MeshStandardMaterial({
-    color: '#1e3a5f',
-    emissive: '#0c4a6e',
-    emissiveIntensity: 0.26,
-    roughness: 0.42,
-    side: THREE.DoubleSide,
-  });
-  const mantaBellyMat = new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.55 });
-  const mantas: { group: THREE.Group; lw: THREE.Mesh; rw: THREE.Mesh; cx: number; cz: number; cy: number; rx: number; rz: number; speed: number; phase: number }[] = [];
+  // ── 2. Living Messenger Manta Rays & Abyssal Lanternfish carrying Publications! ──
+  const mantaMat = new THREE.MeshStandardMaterial({ color: '#1e3a5f', emissive: '#0284c7', emissiveIntensity: 0.35, roughness: 0.4, side: THREE.DoubleSide });
+  const scrollMat = new THREE.MeshStandardMaterial({ color: '#fef3c7', emissive: '#f59e0b', emissiveIntensity: 0.95, roughness: 0.3 });
+  const lanternBodyMat = new THREE.MeshStandardMaterial({ color: '#0f172a', emissive: '#0e7490', emissiveIntensity: 0.55, roughness: 0.42 });
+  const lanternLureMat = new THREE.MeshStandardMaterial({ color: '#67e8f9', emissive: '#22d3ee', emissiveIntensity: 2.2 });
 
   const wingShape = new THREE.Shape();
-  wingShape.moveTo(0, -1.45);
+  wingShape.moveTo(0, -1.4);
   wingShape.quadraticCurveTo(1.85, -0.5, 3.0, 0.25);
   wingShape.quadraticCurveTo(1.65, 0.85, 0, 1.38);
-  const mantaWingGeo = new THREE.ExtrudeGeometry(wingShape, { depth: 0.08, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 1 });
+  const mantaWingGeo = new THREE.ExtrudeGeometry(wingShape, { depth: 0.08, bevelEnabled: false });
   mantaWingGeo.rotateX(Math.PI / 2);
 
-  const mantaSpecs = [
-    { cx: 2, cz: -18, cy: -3.8, rx: 22, rz: 16, speed: 0.14, phase: 0.6 },
-    { cx: -38, cz: -32, cy: -5.2, rx: 22, rz: 18, speed: 0.12, phase: 2.1 },
-    { cx: 36, cz: -24, cy: -5.8, rx: 20, rz: 16, speed: 0.15, phase: 3.4 },
-    { cx: -46, cz: 18, cy: -6.4, rx: 22, rz: 18, speed: 0.13, phase: 1.4 },
-    { cx: 44, cz: 22, cy: -7.2, rx: 20, rz: 16, speed: 0.14, phase: 4.5 },
-    { cx: -2, cz: 62, cy: -3.6, rx: 24, rz: 12, speed: 0.13, phase: 5.2 },
-  ];
+  const messengers: MessengerCreature[] = [];
+  const messengerParts: { lw?: THREE.Object3D; rw?: THREE.Object3D; m: MessengerCreature }[] = [];
 
-  for (const spec of mantaSpecs) {
+  publications.forEach((pub, idx) => {
+    const isLantern = pub.kind === 'Artikel Ilmiah' || idx >= 4;
     const g = new THREE.Group();
-    const model = new THREE.Group();
-    model.rotation.y = Math.PI;
-    const lw = new THREE.Mesh(mantaWingGeo, mantaMat);
-    lw.scale.x = -1;
-    const rw = new THREE.Mesh(mantaWingGeo, mantaMat);
-    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.68, 12, 8), mantaBellyMat);
-    belly.scale.set(1.12, 0.28, 1.92);
-    belly.position.y = -0.08;
-    const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.058, 3.1, 6), mantaMat);
-    tail.rotation.x = Math.PI / 2;
-    tail.position.z = 2.65;
-    // Cephalic lobes flanking mouth
-    for (const sx of [-0.36, 0.36]) {
-      const lobe = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.42, 4, 6), mantaMat);
-      lobe.rotation.x = Math.PI / 2;
-      lobe.position.set(sx, -0.02, -1.48);
-      model.add(lobe);
+    const angOffset = idx * 0.92;
+    if (!isLantern) {
+      const lw = new THREE.Mesh(mantaWingGeo, mantaMat);
+      lw.scale.x = -1;
+      const rw = new THREE.Mesh(mantaWingGeo, mantaMat);
+      const scroll = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 1.35, 8), scrollMat);
+      scroll.rotation.z = Math.PI / 2;
+      scroll.position.set(0, 0.36, 0.1);
+      const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.11, 2.1, 6), mantaMat);
+      tail.rotation.x = Math.PI / 2;
+      tail.position.z = -1.95;
+      g.add(lw, rw, scroll, tail);
+      g.scale.setScalar(1.05);
+      const mc: MessengerCreature = {
+        id: `pub-${pub.id}`,
+        group: g,
+        position: new THREE.Vector3(),
+        publication: pub,
+        kind: 'manta',
+        phase: angOffset,
+        cx: idx % 2 === 0 ? -4 : 18,
+        cz: -52 - idx * 4,
+        cy: -9.5 - (idx % 3) * 2.2,
+        rx: 26 + idx * 3,
+        rz: 16 + idx * 2,
+        speed: 0.12 + (idx % 3) * 0.02,
+      };
+      messengers.push(mc);
+      messengerParts.push({ lw, rw, m: mc });
+    } else {
+      // Glowing deep-sea Lanternfish (Anglerfish) carrying scientific article/book in the Abyssal Trench!
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.95, 12, 10), lanternBodyMat);
+      body.scale.set(0.85, 0.95, 1.35);
+      const lure = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), lanternLureMat);
+      lure.position.set(0, 0.95, 1.65);
+      const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.4, 5), lanternBodyMat);
+      stalk.position.set(0, 0.72, 1.05);
+      stalk.rotation.x = 0.65;
+      const scroll = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 1.15, 8), scrollMat);
+      scroll.rotation.z = Math.PI / 2;
+      scroll.position.set(0, 1.0, 0);
+      g.add(body, lure, stalk, scroll);
+      const mc: MessengerCreature = {
+        id: `pub-${pub.id}`,
+        group: g,
+        position: new THREE.Vector3(),
+        publication: pub,
+        kind: 'lanternfish',
+        phase: angOffset,
+        cx: ((idx % 3) - 1) * 6,
+        cz: -102 + ((idx % 2) - 0.5) * 8,
+        cy: -24.5 - (idx % 2) * 3.5,
+        rx: 18 + (idx % 3) * 3,
+        rz: 13 + (idx % 2) * 3,
+        speed: 0.14 + (idx % 2) * 0.03,
+      };
+      messengers.push(mc);
+      messengerParts.push({ m: mc });
     }
-    model.add(lw, rw, belly, tail);
-    g.add(model);
-    g.scale.setScalar(1.12 + (spec.phase % 0.35));
     root.add(g);
-    mantas.push({ group: g, lw, rw, ...spec });
+  });
+
+  // ── 3. Stinging Bioluminescent Jellyfish (sculpted dome rim + undulating curved ribbon tentacles!) ──
+  const jellies: { group: THREE.Group; bell: THREE.Mesh; tents: THREE.Group; baseX: number; baseY: number; baseZ: number; phase: number; radius: number }[] = [];
+  const jellyMats: THREE.MeshStandardMaterial[] = [];
+  const bellGeo = new THREE.SphereGeometry(0.88, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.58);
+  const rimGeo = new THREE.TorusGeometry(0.83, 0.08, 6, 18);
+  rimGeo.rotateX(Math.PI / 2);
+  const tentCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(0.08, -0.7, 0.04),
+    new THREE.Vector3(-0.09, -1.5, -0.06),
+    new THREE.Vector3(0.06, -2.35, 0.05),
+    new THREE.Vector3(-0.04, -3.0, -0.02),
+  ]);
+  const tentGeo = new THREE.TubeGeometry(tentCurve, 12, 0.032, 5, false);
+  const jellyColors = ['#22d3ee', '#e879f9', '#a78bfa', '#5eead4'];
+
+  for (let i = 0; i < 28; i++) {
+    const inTrench = i < 12;
+    const x = inTrench ? (rand() - 0.5) * 76 : (rand() - 0.5) * 195;
+    const z = inTrench ? -98 + (rand() - 0.5) * 34 : (rand() - 0.5) * 185;
+    // Keep pier drop zone, Gerbang Profil camera/monument corridor, shallow beach, and hidden cave clear
+    if (Math.hypot(x - 16, z - 2) < 36 || Math.hypot(x + 2, z + 22) < 28 || isInsideCave(x, z)) continue;
+    const floor = seabedHeight(x, z);
+    if (floor > -4.8) continue;
+    const y = Math.min(-4.2, floor + 5.5 + rand() * (inTrench ? 14 : 7));
+    const col = jellyColors[i % jellyColors.length];
+    const mat = new THREE.MeshStandardMaterial({
+      color: col,
+      emissive: col,
+      emissiveIntensity: 0.95,
+      transparent: true,
+      opacity: 0.62,
+      roughness: 0.25,
+      side: THREE.DoubleSide,
+    });
+    const innerMat = new THREE.MeshStandardMaterial({
+      color: '#e0f2fe',
+      emissive: col,
+      emissiveIntensity: 0.82,
+      transparent: true,
+      opacity: 0.46,
+    });
+    jellyMats.push(mat, innerMat);
+    const g = new THREE.Group();
+    const bell = new THREE.Mesh(bellGeo, mat);
+    const rim = new THREE.Mesh(rimGeo, innerMat);
+    rim.position.y = -0.18;
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.36, 10, 8), innerMat);
+    core.scale.set(1, 0.72, 1);
+    core.position.y = 0.08;
+    bell.add(rim, core);
+    g.add(bell);
+    const tents = new THREE.Group();
+    for (let t = 0; t < 6; t++) {
+      const a = (t / 6) * Math.PI * 2;
+      const tent = new THREE.Mesh(tentGeo, mat);
+      tent.position.set(Math.cos(a) * 0.42, -0.16, Math.sin(a) * 0.42);
+      tent.rotation.y = a;
+      tents.add(tent);
+    }
+    g.add(tents);
+    const sc = 0.68 + rand() * 0.56;
+    g.scale.setScalar(sc);
+    g.position.set(x, y, z);
+    root.add(g);
+    jellies.push({ group: g, bell, tents, baseX: x, baseY: y, baseZ: z, phase: rand() * Math.PI * 2, radius: 2.35 * sc });
   }
 
-  // ── 3. Sculpted Sea Turtles paddling across reefs, kelp & coves (6 turtles!) ──
-  const shellMat = new THREE.MeshStandardMaterial({ color: '#15803d', roughness: 0.52 });
-  const rimMat = new THREE.MeshStandardMaterial({ color: '#854d0e', roughness: 0.65 });
-  const skinMat = new THREE.MeshStandardMaterial({ color: '#84cc16', roughness: 0.62 });
-  const turtles: { group: THREE.Group; fl: THREE.Mesh; fr: THREE.Mesh; cx: number; cz: number; cy: number; r: number; speed: number; phase: number }[] = [];
+  // ── 4. Patrol Predator Sharks (chase small fish; flee from Dolphin/Shark/Orca/Whale!) ──
+  const sharkMat = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.4, metalness: 0.15 });
+  const sharkBellyMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.55 });
+  const sharkEyeMat = new THREE.MeshBasicMaterial({ color: '#fb7185' });
+  const predators: {
+    group: THREE.Group;
+    tail: THREE.Object3D;
+    home: THREE.Vector3;
+    pos: THREE.Vector3;
+    yaw: number;
+    phase: number;
+    chasing: boolean;
+  }[] = [];
 
+  const predatorHomes = [
+    new THREE.Vector3(-68, -11.5, -34),
+    new THREE.Vector3(56, -13.5, -30),
+    new THREE.Vector3(10, -24.5, -96),
+    new THREE.Vector3(-48, -12.5, 48),
+  ];
+
+  for (let i = 0; i < predatorHomes.length; i++) {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.66, 14, 10), sharkMat);
+    body.scale.set(0.75, 0.76, 2.75);
+    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), sharkBellyMat);
+    belly.scale.set(0.72, 0.3, 2.1);
+    belly.position.set(0, -0.22, 0.15);
+    const dorsal = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.25, 4), sharkMat);
+    dorsal.scale.set(0.28, 1.0, 0.9);
+    dorsal.position.set(0, 0.72, 0);
+    dorsal.rotation.x = -0.3;
+    const tail = new THREE.Group();
+    tail.position.set(0, 0, -1.65);
+    const tFin = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.35, 4), sharkMat);
+    tFin.scale.set(0.22, 1.0, 1.0);
+    tFin.rotation.x = -Math.PI / 2;
+    tFin.position.z = -0.5;
+    tail.add(tFin);
+    for (const s of [-1, 1]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 6), sharkEyeMat);
+      eye.position.set(s * 0.34, 0.1, 1.25);
+      g.add(eye);
+    }
+    g.add(body, belly, dorsal, tail);
+    g.scale.setScalar(1.22);
+    g.position.copy(predatorHomes[i]);
+    root.add(g);
+    predators.push({ group: g, tail, home: predatorHomes[i].clone(), pos: predatorHomes[i].clone(), yaw: 0, phase: i * 1.7, chasing: false });
+  }
+
+  // ── 5. Peaceful Sea Turtles (with sculpted 4 flippers, carapace rim, tail & eyes!) ──
+  const tShellMat = new THREE.MeshStandardMaterial({ color: '#15803d', roughness: 0.6, flatShading: true });
+  const tRimMat = new THREE.MeshStandardMaterial({ color: '#a16207', roughness: 0.72 });
+  const tSkinMat = new THREE.MeshStandardMaterial({ color: '#84cc16', roughness: 0.68 });
+  const tEyeMat = new THREE.MeshBasicMaterial({ color: '#0f172a' });
   const flipShape = new THREE.Shape();
   flipShape.moveTo(0, 0.14);
-  flipShape.quadraticCurveTo(0.65, 0.24, 1.08, -0.08);
+  flipShape.quadraticCurveTo(0.65, 0.28, 1.12, -0.08);
   flipShape.quadraticCurveTo(0.55, -0.22, 0, -0.14);
   flipShape.closePath();
   const flipGeo = new THREE.ExtrudeGeometry(flipShape, { depth: 0.06, bevelEnabled: false });
   flipGeo.rotateX(Math.PI / 2);
 
-  const turtleSpecs = [
-    { cx: -11, cz: -18, cy: -4.2, r: 9, speed: 0.15, phase: 0.2 },
-    { cx: -44, cz: 12, cy: -8.2, r: 12, speed: 0.12, phase: 0.9 },
-    { cx: -34, cz: -40, cy: -7.2, r: 12, speed: 0.13, phase: 2.1 },
-    { cx: 34, cz: -34, cy: -7.8, r: 11, speed: 0.14, phase: 3.1 },
-    { cx: 48, cz: 32, cy: -8.6, r: 11, speed: 0.13, phase: 4.4 },
-    { cx: 14, cz: 44, cy: -4.2, r: 10, speed: 0.16, phase: 5.5 },
-  ];
-
-  for (const spec of turtleSpecs) {
+  const turtles: { group: THREE.Group; fl: THREE.Object3D; fr: THREE.Object3D; cx: number; cz: number; cy: number; r: number; speed: number; phase: number }[] = [];
+  for (const [cx, cz, cy, r, ph] of [
+    [-16, -18, -4.6, 12, 0.2],
+    [-46, 12, -8.5, 16, 1.4],
+    [40, -26, -7.8, 15, 2.5],
+    [54, 42, -9.2, 14, 3.8],
+  ]) {
     const g = new THREE.Group();
-    const model = new THREE.Group();
-    model.rotation.y = Math.PI;
-    const shell = new THREE.Mesh(new THREE.SphereGeometry(0.84, 14, 10), shellMat);
-    shell.scale.set(0.86, 0.44, 1.15);
-    const shellRim = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.09, 6, 16), rimMat);
-    shellRim.rotation.x = Math.PI / 2;
-    shellRim.scale.set(0.95, 1.24, 1);
-    shellRim.position.y = -0.08;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 10, 8), skinMat);
-    head.scale.set(0.92, 0.85, 1.2);
-    head.position.set(0, -0.04, -1.08);
-    const fl = new THREE.Mesh(flipGeo, skinMat);
+    const sh = new THREE.Mesh(new THREE.DodecahedronGeometry(0.9, 1), tShellMat);
+    sh.scale.set(0.88, 0.45, 1.18);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.09, 6, 18), tRimMat);
+    rim.rotation.x = Math.PI / 2;
+    rim.scale.set(0.95, 1.24, 1);
+    rim.position.y = -0.08;
+    const hd = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), tSkinMat);
+    hd.position.set(0, -0.04, 1.12);
+    for (const s of [-1, 1]) {
+      const ey = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), tEyeMat);
+      ey.position.set(s * 0.14, 0.06, 1.32);
+      g.add(ey);
+    }
+    const fl = new THREE.Mesh(flipGeo, tSkinMat);
     fl.scale.x = -1;
-    fl.position.set(-0.62, -0.06, -0.45);
-    const fr = new THREE.Mesh(flipGeo, skinMat);
-    fr.position.set(0.62, -0.06, -0.45);
-    const bl = new THREE.Mesh(flipGeo, skinMat);
-    bl.scale.set(-0.48, 0.7, 0.52);
-    bl.position.set(-0.42, -0.1, 0.78);
-    const br = new THREE.Mesh(flipGeo, skinMat);
-    br.scale.set(0.48, 0.7, 0.52);
-    br.position.set(0.42, -0.1, 0.78);
-    model.add(shell, shellRim, head, fl, fr, bl, br);
-    g.add(model);
+    fl.position.set(-0.62, -0.06, 0.42);
+    const fr = new THREE.Mesh(flipGeo, tSkinMat);
+    fr.position.set(0.62, -0.06, 0.42);
+    const bl = new THREE.Mesh(flipGeo, tSkinMat);
+    bl.scale.set(-0.48, 0.72, 0.52);
+    bl.position.set(-0.44, -0.1, -0.78);
+    const br = new THREE.Mesh(flipGeo, tSkinMat);
+    br.scale.set(0.48, 0.72, 0.52);
+    br.position.set(0.44, -0.1, -0.78);
+    g.add(sh, rim, hd, fl, fr, bl, br);
     root.add(g);
-    turtles.push({ group: g, fl, fr, ...spec });
+    turtles.push({ group: g, fl, fr, cx, cz, cy, r, speed: 0.12, phase: ph });
   }
 
-  // ── 4. Bioluminescent Jellyfish Clusters (placed around backdrops, never blocking badges or cameras!) ──
-  const jellies: { group: THREE.Group; bell: THREE.Mesh; baseX: number; baseZ: number; baseY: number; phase: number; range: number }[] = [];
-  const jellyMats: THREE.MeshStandardMaterial[] = [];
-  const jellyColors = ['#22d3ee', '#e879f9', '#38bdf8', '#c084fc', '#5eead4'];
-  const bellGeo = new THREE.SphereGeometry(0.76, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.62);
-  const tentacleGeo = new THREE.CylinderGeometry(0.016, 0.006, 2.35, 5);
-
-  const isBadJellySpot = (jx: number, jz: number): boolean => {
-    // Keep camera approach cones, Gerbang Profil arch, and all monument clusters crystal-clear!
-    const avoid: [number, number, number][] = [
-      [0, -24, 11.5],     // Gerbang Profil arch + shrine
-      [-1, -11, 9.0],     // spawn view
-      [-20, -34, 12.0],   // Projects camera
-      [-48, -34, 14.0],   // Shipwreck center
-      [24, -30, 12.0],    // Achievements camera
-      [42, -30, 13.0],    // Achievements cluster
-      [-30, 22, 13.0],    // Experiences camera
-      [-55, 22, 14.0],    // Experiences lanterns
-      [31, 14, 14.0],     // Education camera
-      [48, 26, 13.0],     // Education shrines
-      [-2, 34, 14.0],     // Social camera
-      [-2, 54, 16.0],     // Social buoys
-      [0, -56, 16.0],     // Skills camera (no jellyfish under lens!)
-      [0, -76, 16.0],     // Skills spire grid
-    ];
-    for (const [ax, az, ar] of avoid) {
-      if (Math.hypot(jx - ax, jz - az) < ar) return true;
-    }
-    return false;
-  };
-
-  for (let i = 0; i < 30; i++) {
-    const inTrench = i < 14;
-    const inLibrary = i >= 14 && i < 20;
-    let x = 0;
-    let z = 0;
-    for (let tries = 0; tries < 24; tries++) {
-      x = inTrench
-        ? (rand() - 0.5) * 60
-        : inLibrary
-          ? 52 + (rand() - 0.5) * 44
-          : (rand() - 0.5) * 110;
-      z = inTrench
-        ? -84 - rand() * 22
-        : inLibrary
-          ? 24 + (rand() - 0.5) * 44
-          : -54 + rand() * 102;
-      if (!isBadJellySpot(x, z)) break;
-    }
-    if (isBadJellySpot(x, z)) {
-      const ang = (i / 30) * Math.PI * 2;
-      x = Math.cos(ang) * 72;
-      z = Math.sin(ang) * 68;
-    }
-    const floor = seabedHeight(x, z);
-    const y = Math.min(-3.8, floor + 5.2 + rand() * (inTrench ? 15 : 8));
-    const col = jellyColors[i % jellyColors.length];
-    const mat = new THREE.MeshStandardMaterial({
-      color: col,
-      emissive: col,
-      emissiveIntensity: 1.1,
-      transparent: true,
-      opacity: 0.62,
-      roughness: 0.14,
-      side: THREE.DoubleSide,
-    });
-    jellyMats.push(mat);
-
-    const g = new THREE.Group();
-    const bell = new THREE.Mesh(bellGeo, mat);
-    g.add(bell);
-    for (let t = 0; t < 6; t++) {
-      const a = (t / 6) * Math.PI * 2;
-      const tent = new THREE.Mesh(tentacleGeo, mat);
-      tent.position.set(Math.cos(a) * 0.34, -1.08, Math.sin(a) * 0.34);
-      tent.rotation.z = Math.sin(t) * 0.12;
-      g.add(tent);
-    }
-    const sc = 0.62 + rand() * 0.72;
-    g.scale.setScalar(sc);
-    g.position.set(x, y, z);
-    root.add(g);
-    jellies.push({ group: g, bell, baseX: x, baseZ: z, baseY: y, phase: rand() * Math.PI * 2, range: 1.4 + rand() * 1.9 });
-  }
+  const tmpVec = new THREE.Vector3();
+  const tmpNext = new THREE.Vector3();
+  const tmpTarget = new THREE.Vector3();
+  const tmpDir = new THREE.Vector3();
 
   return {
     root,
-    update(time, dt, playerPos) {
+    messengers,
+    getJellyInfos() {
+      return jellies.map((j) => ({ x: j.group.position.x, y: j.group.position.y, z: j.group.position.z, radius: j.radius }));
+    },
+    getPredatorInfos() {
+      return predators.map((p) => ({ x: p.pos.x, y: p.pos.y, z: p.pos.z, chasing: p.chasing }));
+    },
+    update(time, dt, playerPos, predatorImmune, nightAmt = 0, stormAmt = 0) {
       const safeDt = Math.min(dt, 0.05);
+      let preyEaten = 0;
+      let stungByJelly: THREE.Vector3 | null = null;
+      let chasedByPredator = false;
+      let predatorPush: THREE.Vector3 | null = null;
+      // Boost jellyfish bioluminescence vividly at night & during storms!
+      for (let m = 0; m < jellyMats.length; m++) {
+        jellyMats[m].emissiveIntensity = (m % 2 === 0 ? 0.95 : 0.82) + nightAmt * 1.15 + stormAmt * 0.35;
+      }
 
+      // Baitfish schools (flee + edible!)
       for (const s of schools) {
         for (let i = 0; i < s.boids.length; i++) {
           const b = s.boids[i];
-          const a = b.angle + time * s.cfg.speed * b.speedMul;
-          const r = s.cfg.radius + b.radOffset + Math.sin(time * 0.9 + b.phase) * 1.4;
-          const tx = s.cfg.center.x + Math.cos(a) * r;
-          const tz = s.cfg.center.z + Math.sin(a) * r;
-          const ty = s.cfg.center.y + b.yOffset + Math.sin(time * 1.6 + b.phase) * 0.7;
-
-          dirVec.set(tx + b.fleeOffset.x - playerPos.x, ty + b.fleeOffset.y - playerPos.y, tz + b.fleeOffset.z - playerPos.z);
-          const distSq = dirVec.lengthSq();
-          if (distSq < 64 && distSq > 0.001) {
-            const dist = Math.sqrt(distSq);
-            const push = (8 - dist) * 0.85 * safeDt * 10;
-            dirVec.normalize();
-            b.fleeOffset.addScaledVector(dirVec, push);
-            b.fleeOffset.clampLength(0, 7.5);
-          } else {
-            b.fleeOffset.multiplyScalar(Math.pow(0.28, safeDt));
+          if (time < b.respawnAt) {
+            dummy.scale.setScalar(0.0001);
+            dummy.updateMatrix();
+            s.mesh.setMatrixAt(i, dummy.matrix);
+            continue;
           }
-
-          const bx = tx + b.fleeOffset.x;
-          const bz = tz + b.fleeOffset.z;
-          b.pos.set(bx, Math.min(-1.2, Math.max(seabedHeight(bx, bz) + 1.4, ty + b.fleeOffset.y)), bz);
-
-          nextTarget.set(
-            s.cfg.center.x + Math.cos(a + 0.14) * r + b.fleeOffset.x,
-            b.pos.y,
-            s.cfg.center.z + Math.sin(a + 0.14) * r + b.fleeOffset.z
-          );
+          const a = b.angle + time * s.cfg.speed;
+          const r = s.cfg.r + b.ro;
+          const tx = s.cfg.cx + Math.cos(a) * r;
+          const tz = s.cfg.cz + Math.sin(a) * r;
+          const ty = s.cfg.cy + b.yo + Math.sin(time * 1.4 + b.phase) * 0.6;
+          tmpVec.set(tx + b.flee.x - playerPos.x, ty + b.flee.y - playerPos.y, tz + b.flee.z - playerPos.z);
+          const d = tmpVec.length();
+          if (d < 1.85) {
+            b.respawnAt = time + 18;
+            preyEaten++;
+          } else if (d < 7.5 && d > 0.01) {
+            b.flee.addScaledVector(tmpVec.normalize(), (7.5 - d) * safeDt * 6);
+            b.flee.clampLength(0, 8);
+          } else {
+            b.flee.multiplyScalar(Math.pow(0.3, safeDt));
+          }
+          b.pos.set(tx + b.flee.x, Math.min(-1.4, Math.max(seabedHeight(tx, tz) + 1.4, ty + b.flee.y)), tz + b.flee.z);
+          tmpNext.set(s.cfg.cx + Math.cos(a + 0.14) * r + b.flee.x, b.pos.y, s.cfg.cz + Math.sin(a + 0.14) * r + b.flee.z);
           dummy.position.copy(b.pos);
-          dummy.lookAt(nextTarget);
-          const wiggle = Math.sin(time * 12 + b.phase) * 0.14;
-          dummy.rotateY(wiggle);
-          dummy.scale.setScalar(s.cfg.scale * 1.18);
+          dummy.lookAt(tmpNext);
+          dummy.scale.setScalar(0.92);
           dummy.updateMatrix();
           s.mesh.setMatrixAt(i, dummy.matrix);
         }
         s.mesh.instanceMatrix.needsUpdate = true;
       }
 
-      for (const m of mantas) {
+      // Messenger Mantas & Lanternfish (always clamped cleanly above seabed!)
+      for (const mp of messengerParts) {
+        const m = mp.m;
         const a = m.phase + time * m.speed;
         const x = m.cx + Math.cos(a) * m.rx;
         const z = m.cz + Math.sin(a) * m.rz;
-        const y = m.cy + Math.sin(time * 0.6 + m.phase) * 1.3;
-        m.group.position.set(x, y, z);
-        const nx = m.cx + Math.cos(a + 0.1) * m.rx;
-        const nz = m.cz + Math.sin(a + 0.1) * m.rz;
-        m.group.lookAt(nx, y, nz);
-        const flap = Math.sin(time * 1.85 + m.phase) * 0.25;
-        m.lw.rotation.z = flap;
-        m.rw.rotation.z = -flap;
+        const floorClear = seabedHeight(x, z) + 3.0;
+        const y = Math.min(-3.2, Math.max(floorClear, m.cy + Math.sin(time * 0.7 + m.phase) * 1.1));
+        m.position.set(x, y, z);
+        m.group.position.copy(m.position);
+        const nx = m.cx + Math.cos(a + 0.12) * m.rx;
+        const nz = m.cz + Math.sin(a + 0.12) * m.rz;
+        m.group.lookAt(nx, Math.max(seabedHeight(nx, nz) + 3.0, y), nz);
+        if (mp.lw && mp.rw) {
+          const flap = Math.sin(time * 1.9 + m.phase) * 0.25;
+          mp.lw.rotation.z = flap;
+          mp.rw.rotation.z = -flap;
+        }
       }
 
+      // Stinging Jellyfish
+      for (const j of jellies) {
+        const pulse = Math.sin(time * 2.0 + j.phase);
+        j.bell.scale.set(1 + pulse * 0.12, 1 - pulse * 0.14, 1 + pulse * 0.12);
+        j.tents.rotation.y = Math.sin(time * 0.7 + j.phase) * 0.22;
+        j.group.position.y = j.baseY + Math.sin(time * 0.55 + j.phase) * 1.6;
+        j.group.position.x = j.baseX + Math.sin(time * 0.3 + j.phase) * 1.2;
+        if (!stungByJelly) {
+          const dist = playerPos.distanceTo(j.group.position);
+          if (dist < j.radius) {
+            stungByJelly = new THREE.Vector3().subVectors(playerPos, j.group.position).normalize();
+          }
+        }
+      }
+
+      // Patrol Predators (Hutan Kelp forest breaks aggro!)
+      const hiddenInKelp = Math.hypot(playerPos.x + 66, playerPos.z - 30) < 35;
+      for (const p of predators) {
+        const distPlayer = p.pos.distanceTo(playerPos);
+        const distHome = p.pos.distanceTo(p.home);
+        let speed = 5.4;
+        if (distPlayer < 26 && distHome < 54 && playerPos.y < -2.2 && !hiddenInKelp) {
+          if (predatorImmune) {
+            // Flee away from giant evolved player!
+            tmpDir.subVectors(p.pos, playerPos).normalize();
+            tmpTarget.copy(p.pos).addScaledVector(tmpDir, 14);
+            speed = 11.5;
+            p.chasing = false;
+          } else {
+            // Chase small player!
+            tmpTarget.copy(playerPos);
+            speed = 9.2;
+            p.chasing = true;
+            chasedByPredator = true;
+            if (distPlayer < 3.0) {
+              predatorPush = new THREE.Vector3().subVectors(playerPos, p.pos).normalize().multiplyScalar(16);
+            }
+          }
+        } else {
+          const a = time * 0.25 + p.phase;
+          tmpTarget.set(p.home.x + Math.cos(a) * 18, p.home.y + Math.sin(time * 0.8 + p.phase) * 1.8, p.home.z + Math.sin(a) * 18);
+          p.chasing = false;
+        }
+        tmpVec.copy(tmpTarget).sub(p.pos);
+        if (tmpVec.lengthSq() > 0.1) {
+          tmpVec.normalize();
+          p.pos.addScaledVector(tmpVec, speed * safeDt);
+          const fl = seabedHeight(p.pos.x, p.pos.z) + 1.8;
+          p.pos.y = Math.min(-2.5, Math.max(fl, p.pos.y));
+          p.group.position.copy(p.pos);
+          p.group.lookAt(p.pos.x + tmpVec.x * 5, p.pos.y + tmpVec.y * 2, p.pos.z + tmpVec.z * 5);
+        }
+        p.tail.rotation.y = Math.sin(time * (p.chasing ? 15 : 7) + p.phase) * 0.36;
+      }
+
+      // Gentle Turtles
       for (const t of turtles) {
         const a = t.phase + time * t.speed;
         const x = t.cx + Math.cos(a) * t.r;
         const z = t.cz + Math.sin(a) * t.r;
-        const y = t.cy + Math.sin(time * 0.8 + t.phase) * 0.7;
+        const y = t.cy + Math.sin(time * 0.7 + t.phase) * 0.6;
         t.group.position.set(x, y, z);
-        t.group.lookAt(t.cx + Math.cos(a + 0.12) * t.r, y, t.cz + Math.sin(a + 0.12) * t.r);
+        t.group.lookAt(t.cx + Math.cos(a + 0.1) * t.r, y, t.cz + Math.sin(a + 0.1) * t.r);
         const stroke = Math.sin(time * 2.4 + t.phase);
-        t.fl.rotation.x = stroke * 0.45;
-        t.fr.rotation.x = stroke * 0.45;
-        t.fl.rotation.z = Math.cos(time * 2.4 + t.phase) * 0.2;
-        t.fr.rotation.z = -Math.cos(time * 2.4 + t.phase) * 0.2;
+        t.fl.rotation.x = stroke * 0.35;
+        t.fr.rotation.x = stroke * 0.35;
+        t.fl.rotation.z = Math.cos(time * 2.4 + t.phase) * 0.18;
+        t.fr.rotation.z = -Math.cos(time * 2.4 + t.phase) * 0.18;
       }
 
-      for (const j of jellies) {
-        const pulse = Math.sin(time * 1.9 + j.phase);
-        j.bell.scale.set(1 + pulse * 0.12, 1 - pulse * 0.14, 1 + pulse * 0.12);
-        j.group.position.y = j.baseY + Math.sin(time * 0.48 + j.phase) * j.range;
-        j.group.position.x = j.baseX + Math.sin(time * 0.25 + j.phase) * 1.4;
-        j.group.rotation.y = time * 0.12 + j.phase;
-      }
+      return { stungByJelly, chasedByPredator, predatorPush, preyEaten };
     },
     dispose() {
-      const geos = new Set<THREE.BufferGeometry>([fishGeo, mantaWingGeo, flipGeo, bellGeo, tentacleGeo]);
-      root.traverse((obj) => {
-        if (obj instanceof THREE.Mesh) geos.add(obj.geometry);
+      const geos = new Set<THREE.BufferGeometry>([fishGeo, mantaWingGeo, bellGeo, rimGeo, tentGeo]);
+      root.traverse((o) => {
+        if (o instanceof THREE.Mesh) geos.add(o.geometry);
       });
       geos.forEach((g) => g.dispose());
       schools.forEach((s) => s.mat.dispose());
       mantaMat.dispose();
-      mantaBellyMat.dispose();
-      shellMat.dispose();
-      rimMat.dispose();
-      skinMat.dispose();
+      scrollMat.dispose();
+      lanternBodyMat.dispose();
+      lanternLureMat.dispose();
       jellyMats.forEach((m) => m.dispose());
+      sharkMat.dispose();
+      sharkBellyMat.dispose();
+      sharkEyeMat.dispose();
+      tShellMat.dispose();
+      tRimMat.dispose();
+      tSkinMat.dispose();
+      tEyeMat.dispose();
+      flipGeo.dispose();
     },
   };
 }
