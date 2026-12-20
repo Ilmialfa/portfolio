@@ -244,16 +244,20 @@ export class OceanWorld {
       antialias: quality !== 'low',
       powerPreference: 'high-performance',
       alpha: false,
-      preserveDrawingBuffer: true, // enables crisp live snapshot inside Menu Options preview!
+      preserveDrawingBuffer: false,
     });
     const maxDpr = quality === 'low' ? 1.15 : quality === 'medium' ? 1.4 : 1.75;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
     this.renderer.setSize(width, height);
+    this.renderer.setClearColor('#0c1428', 1);
     this.renderer.shadowMap.enabled = quality !== 'low';
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.domElement.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+    });
     this.container.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
@@ -416,12 +420,15 @@ export class OceanWorld {
   }
 
   private setupComposer(quality: 'high' | 'medium' | 'low', w: number, h: number): void {
+    this.composer?.dispose();
+    this.composer = null;
+    this.bloomPass = null;
     if (quality === 'low') {
-      this.composer = null;
-      this.bloomPass = null;
       return;
     }
     const composer = new EffectComposer(this.renderer);
+    composer.setPixelRatio(this.renderer.getPixelRatio());
+    composer.setSize(w, h);
     composer.addPass(new RenderPass(this.scene, this.camera));
     const bloom = new UnrealBloomPass(
       new THREE.Vector2(w, h),
@@ -436,6 +443,7 @@ export class OceanWorld {
   }
 
   private renderFrame(): void {
+    if (this.renderer.getContext().isContextLost()) return;
     if (this.composer) {
       this.composer.render();
     } else {
@@ -444,10 +452,13 @@ export class OceanWorld {
     // Render Octopus wooden showcase board cleanly on top of depth buffer so coral/walls never clip through!
     if (this.octopus && this.octopus.root.visible) {
       const prevAuto = this.renderer.autoClear;
-      this.renderer.autoClear = false;
-      this.renderer.clearDepth();
-      this.renderer.render(this.octoScene, this.octoCamera);
-      this.renderer.autoClear = prevAuto;
+      try {
+        this.renderer.autoClear = false;
+        this.renderer.clearDepth();
+        this.renderer.render(this.octoScene, this.octoCamera);
+      } finally {
+        this.renderer.autoClear = prevAuto;
+      }
     }
   }
 
@@ -1975,6 +1986,7 @@ export class OceanWorld {
     this.octoCamera.aspect = w / h;
     this.octoCamera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
+    this.composer?.setPixelRatio(this.renderer.getPixelRatio());
     this.composer?.setSize(w, h);
     this.bloomPass?.setSize(w, h);
   };

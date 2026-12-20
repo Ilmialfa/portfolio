@@ -1094,7 +1094,8 @@ const initialDesc = seedData.profile.tagline;
       onOpenMonument: openMonumentModal,
       onCue: showCue,
       onWakeBlur(blurPx, darkOverlay, bubbleVeil) {
-        canvasContainer.style.filter = blurPx > 0.2 ? `blur(${blurPx.toFixed(1)}px)` : 'none';
+        // Use separate overlay blur instead of CSS filter on the WebGL canvas to avoid D3D11 black-frame flicker
+        wakeOverlay.style.backdropFilter = blurPx > 0.3 ? `blur(${Math.min(10, blurPx).toFixed(1)}px)` : 'none';
         wakeOverlay.style.opacity = String(Math.min(1, darkOverlay + bubbleVeil * 0.35));
       },
       onIntroComplete() {

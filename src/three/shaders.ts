@@ -67,8 +67,17 @@ export function createSkyDome(): THREE.ShaderMaterial {
         return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
       }
 
+      float safePow(float x, float e) {
+        return x > 0.0001 ? pow(x, e) : 0.0;
+      }
+
+      vec3 safeNormalize(vec3 v) {
+        float l = length(v);
+        return l > 0.0001 ? v / l : vec3(0.0, 1.0, 0.0);
+      }
+
       void main() {
-        vec3 dir = normalize(vWorldDir);
+        vec3 dir = safeNormalize(vWorldDir);
         float h = clamp(dir.y, -0.25, 1.0);
 
         vec3 zenith = mix(uZenithCol, vec3(0.03, 0.07, 0.16), uStorm * 0.72);
@@ -98,14 +107,14 @@ export function createSkyDome(): THREE.ShaderMaterial {
           }
           // Soft aurora ribbon shimmer at night!
           float aur = sin(dir.x * 5.0 + uTime * 0.35) * cos(dir.z * 4.0 - uTime * 0.25) * 0.5 + 0.5;
-          float aurBand = smoothstep(0.18, 0.42, dir.y) * smoothstep(0.78, 0.42, dir.y) * pow(aur, 3.0);
+          float aurBand = smoothstep(0.18, 0.42, dir.y) * smoothstep(0.78, 0.42, dir.y) * safePow(aur, 3.0);
           col += mix(vec3(0.08, 0.85, 0.72), vec3(0.45, 0.42, 0.98), aur) * aurBand * uNight * starClear * 0.22;
         }
 
         // Solar / Lunar glow & crisp disc (completely obscured under dense overcast/storm!)
-        float sunAmt = max(dot(dir, normalize(uSunDir)), 0.0);
+        float sunAmt = max(dot(dir, safeNormalize(uSunDir)), 0.0);
         float discFade = (1.0 - smoothstep(0.2, 0.85, uStorm)) * (1.0 - smoothstep(0.55, 0.90, uCloudCover));
-        col += uSunColor * pow(sunAmt, mix(8.5, 16.0, uNight)) * mix(0.42, 0.24, uNight) * discFade;
+        col += uSunColor * safePow(sunAmt, mix(8.5, 16.0, uNight)) * mix(0.42, 0.24, uNight) * discFade;
         col += mix(vec3(1.0, 0.94, 0.82), vec3(0.86, 0.94, 1.0), uNight) * smoothstep(0.9968, 0.9992, sunAmt) * mix(1.1, 0.95, uNight) * discFade;
 
         // Stylized soft layered clouds responding to weather cloud cover & wind speed
@@ -119,7 +128,7 @@ export function createSkyDome(): THREE.ShaderMaterial {
           float hi = mix(0.94, 0.62, clamp(uCloudCover, 0.0, 1.0));
           float cloud = smoothstep(lo, hi, nVal);
           float fade = smoothstep(0.02, 0.16, dir.y) * smoothstep(0.96, 0.34, dir.y);
-          vec3 litCloud = mix(uCloudColor, uSunColor * 1.05, pow(sunAmt, 2.6) * (1.0 - uStorm * 0.8) * 0.55);
+          vec3 litCloud = mix(uCloudColor, uSunColor * 1.05, safePow(sunAmt, 2.6) * (1.0 - uStorm * 0.8) * 0.55);
           vec3 stormCloud = vec3(0.20, 0.27, 0.37);
           vec3 finalCloud = mix(litCloud, stormCloud, uStorm * 0.65);
           finalCloud += vec3(0.78, 0.88, 1.0) * uLightning * 0.9 * (0.4 + 0.6 * c2);
@@ -130,7 +139,7 @@ export function createSkyDome(): THREE.ShaderMaterial {
         col += vec3(0.68, 0.82, 1.0) * uLightning * 0.48 * smoothstep(-0.08, 0.55, dir.y);
 
         col = mix(col, uWaterFog, uUnderwater);
-        gl_FragColor = vec4(col, 1.0);
+        gl_FragColor = vec4(clamp(col, 0.0, 8.0), 1.0);
       }
     `,
   });
@@ -194,7 +203,7 @@ export function createOceanSurfaceMaterial(): THREE.ShaderMaterial {
         float ang = atan(wp.z, wp.x);
         float stormWave = stormBoost > 0.0 ? sin(r * 0.14 - p * 3.0 + ang * 3.0) * stormBoost : 0.0;
         float raw = w1 + w2 + w3;
-        float crestSharpen = (uChop > 0.01 && raw > 0.0) ? pow(raw, 1.4) * uChop * 0.04 : 0.0;
+        float crestSharpen = (uChop > 0.01 && raw > 0.0001) ? pow(raw, 1.4) * uChop * 0.04 : 0.0;
         float h = raw + crestSharpen + stormWave;
         wp.y += h;
         vWaveHeight = h;
@@ -259,6 +268,15 @@ export function createOceanSurfaceMaterial(): THREE.ShaderMaterial {
         return clamp(rSum, 0.0, 1.0);
       }
 
+      float safePow(float x, float e) {
+        return x > 0.0001 ? pow(x, e) : 0.0;
+      }
+
+      vec3 safeNormalize(vec3 v) {
+        float l = length(v);
+        return l > 0.0001 ? v / l : vec3(0.0, 1.0, 0.0);
+      }
+
       void main() {
         vec2 p = vWorldPos.xz;
         float r = length(p);
@@ -268,11 +286,11 @@ export function createOceanSurfaceMaterial(): THREE.ShaderMaterial {
         float hz = waveRipple(p + vec2(0.0, e), uWavePhase);
         float rainDistFade = smoothstep(68.0, 8.0, length(p - uCameraPos.xz));
         float rr = uRain > 0.02 ? rainRipples(p, uTime) * uRain * rainDistFade : 0.0;
-        vec3 n = normalize(vec3((h0 - hx) * 0.9 + rr * 0.12, 1.0, (h0 - hz) * 0.9 + rr * 0.12));
+        vec3 n = safeNormalize(vec3((h0 - hx) * 0.9 + rr * 0.12, 1.0, (h0 - hz) * 0.9 + rr * 0.12));
 
         vec3 toCam = uCameraPos - vWorldPos;
         float dist = length(toCam);
-        vec3 viewDir = toCam / max(dist, 0.001);
+        vec3 viewDir = dist > 0.001 ? toCam / dist : vec3(0.0, 1.0, 0.0);
         bool underwater = uCamUnderwater > 0.5;
 
         // Normalize wave height by wave amplitude so storm whitecaps hug only the crisp upper crests (no white snow slabs!)
@@ -281,7 +299,7 @@ export function createOceanSurfaceMaterial(): THREE.ShaderMaterial {
         float crest = smoothstep(crestThresh, crestThresh + 0.34, normWaveH + h0 * (0.14 + uChop * 0.08));
 
         if (!underwater) {
-          float fresnel = pow(1.0 - max(dot(viewDir, n), 0.0), 3.1);
+          float fresnel = safePow(clamp(1.0 - max(dot(viewDir, n), 0.0), 0.0, 1.0), 3.1);
           float lagoonMask = smoothstep(145.0, 26.0, r);
           float stormMask = smoothstep(188.0, 234.0, r);
 
@@ -289,15 +307,15 @@ export function createOceanSurfaceMaterial(): THREE.ShaderMaterial {
           vec3 skyRefl = mix(
             uSkyReflCol,
             uSunColor,
-            pow(max(dot(reflect(-viewDir, n), normalize(uSunDir)), 0.0), 3.8) * (1.0 - uCloudCover * 0.7)
+            safePow(max(dot(reflect(-viewDir, n), safeNormalize(uSunDir)), 0.0), 3.8) * (1.0 - uCloudCover * 0.7)
           );
           vec3 waterCol = mix(uDeepCol, uShallowCol, lagoonMask * 0.72 + crest * 0.18);
           waterCol = mix(waterCol, stormCol, stormMask * 0.82);
           vec3 col = mix(waterCol, skyRefl, clamp(fresnel * 0.78 + 0.1, 0.0, 0.86));
 
           // Sun / Moon glitter path
-          vec3 halfVec = normalize(normalize(uSunDir) + viewDir);
-          float spec = pow(max(dot(n, halfVec), 0.0), mix(84.0, 52.0, uNight));
+          vec3 halfVec = safeNormalize(safeNormalize(uSunDir) + viewDir);
+          float spec = safePow(max(dot(n, halfVec), 0.0), mix(84.0, 52.0, uNight));
           col += uSunColor * spec * mix(1.15, 0.85, uNight) * (1.0 - stormMask * 0.8) * (1.0 - uCloudCover * 0.72);
           // Lightning subtle wet-specular sheen across choppy waves (preserves dark moody storm sea!)
           col += vec3(0.62, 0.78, 0.96) * uLightning * (0.09 + crest * 0.16);
@@ -343,7 +361,7 @@ export function createOceanSurfaceMaterial(): THREE.ShaderMaterial {
           col = mix(col, hCol, clamp(fogAmt * 0.88, 0.0, 0.96));
 
           float alpha = mix(0.88, 0.99, clamp(fresnel + stormMask * 0.4 + fogAmt, 0.0, 1.0));
-          gl_FragColor = vec4(col, alpha);
+          gl_FragColor = vec4(clamp(col, 0.0, 8.0), alpha);
         } else {
           // Looking UP from underwater -> smooth organic Snell's Window blended seamlessly into water fog!
           // Fixes the harsh bright white/blue horizontal band near the horizon!
@@ -352,7 +370,7 @@ export function createOceanSurfaceMaterial(): THREE.ShaderMaterial {
           float snell = smoothstep(0.42, 0.86, cosTheta);
           vec3 darkMirror = uFogColor * mix(0.84, 0.96, uCloudCover);
           vec3 skyBase = mix(vec3(0.18, 0.62, 0.78), vec3(0.08, 0.20, 0.34), max(uCloudCover * 0.75, uNight * 0.85));
-          vec3 sunGlow = uSunColor * pow(max(dot(normalize(-toCam), normalize(uSunDir)), 0.0), 8.0) * 0.35 * (1.0 - uCloudCover * 0.8) * (1.0 - uNight * 0.7);
+          vec3 sunGlow = uSunColor * safePow(max(dot(safeNormalize(-toCam), safeNormalize(uSunDir)), 0.0), 8.0) * 0.35 * (1.0 - uCloudCover * 0.8) * (1.0 - uNight * 0.7);
           vec3 skyTransmit = skyBase + sunGlow + vec3(0.65, 0.82, 1.0) * uLightning * 0.75;
           vec3 col = mix(darkMirror, skyTransmit, snell * mix(0.68, 0.36, max(uCloudCover * 0.6, uNight * 0.5)));
 
@@ -364,7 +382,7 @@ export function createOceanSurfaceMaterial(): THREE.ShaderMaterial {
           float distFade = smoothstep(uFogNear * 0.45, uFogFar * 0.52, dist);
           col = mix(col, uFogColor, clamp(distFade, 0.0, 1.0));
           float alpha = mix(mix(0.95, 0.78, snell), 1.0, distFade);
-          gl_FragColor = vec4(col, alpha);
+          gl_FragColor = vec4(clamp(col, 0.0, 8.0), alpha);
         }
       }
     `,
@@ -394,7 +412,9 @@ export function createSeabedMaterial(): THREE.ShaderMaterial {
       void main() {
         vec4 wp = modelMatrix * vec4(position, 1.0);
         vWorldPos = wp.xyz;
-        vNormalW = normalize(mat3(modelMatrix) * normal);
+        vec3 nw = mat3(modelMatrix) * normal;
+        float nl = length(nw);
+        vNormalW = nl > 0.0001 ? nw / nl : vec3(0.0, 1.0, 0.0);
         vec4 mv = viewMatrix * wp;
         vDist = -mv.z;
         gl_Position = projectionMatrix * mv;
@@ -415,16 +435,25 @@ export function createSeabedMaterial(): THREE.ShaderMaterial {
       varying vec3 vNormalW;
       varying float vDist;
 
+      float safePow(float x, float e) {
+        return x > 0.0001 ? pow(x, e) : 0.0;
+      }
+
+      vec3 safeNormalize(vec3 v) {
+        float l = length(v);
+        return l > 0.0001 ? v / l : vec3(0.0, 1.0, 0.0);
+      }
+
       float softCaustic(vec2 p, float t) {
         float a = sin(p.x * 0.42 + t * 0.72 + sin(p.y * 0.35 - t * 0.5) * 1.6);
         float b = cos(p.y * 0.38 - t * 0.65 + cos(p.x * 0.31 + t * 0.48) * 1.5);
         float c = sin((p.x + p.y) * 0.28 + t * 0.55);
         float v = abs(a + b + c * 0.5) / 2.5;
-        return pow(clamp(1.0 - v, 0.0, 1.0), 3.6);
+        return safePow(clamp(1.0 - v, 0.0, 1.0), 3.6);
       }
 
       void main() {
-        vec3 n = normalize(vNormalW);
+        vec3 n = safeNormalize(vNormalW);
         float y = vWorldPos.y;
         float slope = 1.0 - clamp(n.y, 0.0, 1.0);
 
@@ -461,7 +490,7 @@ export function createSeabedMaterial(): THREE.ShaderMaterial {
           baseCol = mix(baseCol, vec3(0.28, 0.30, 0.34), smoothstep(9.5, 16.5, y) * 0.85);
         }
 
-        float ndl = max(dot(n, normalize(uSunDir)), 0.0);
+        float ndl = max(dot(n, safeNormalize(uSunDir)), 0.0);
         vec3 shadowTint = mix(vec3(0.40, 0.48, 0.64), vec3(0.16, 0.22, 0.38), uNight * 0.7);
         vec3 sunTint = mix(uSunColor, vec3(0.65, 0.80, 1.0), uLightning * 0.6);
         vec3 lit = baseCol * mix(shadowTint, sunTint, clamp(ndl * 0.88 + 0.14, 0.0, 1.0));
@@ -491,7 +520,7 @@ export function createSeabedMaterial(): THREE.ShaderMaterial {
         float fogFactor = smoothstep(uFogNear, uFogFar, vDist);
         if (y > 0.25) fogFactor *= 0.25;
         vec3 finalCol = mix(lit, uFogColor, clamp(fogFactor, 0.0, 1.0));
-        gl_FragColor = vec4(finalCol, 1.0);
+        gl_FragColor = vec4(clamp(finalCol, 0.0, 8.0), 1.0);
       }
     `,
   });
@@ -525,11 +554,12 @@ export function createGodRayMaterial(): THREE.ShaderMaterial {
       varying vec2 vUv;
       void main() {
         float verticalFade = smoothstep(0.0, 0.44, vUv.y) * smoothstep(1.0, 0.62, vUv.y);
-        float edgeFade = pow(sin(vUv.x * 3.14159265), 1.6);
+        float sx = clamp(sin(vUv.x * 3.14159265), 0.0, 1.0);
+        float edgeFade = sx > 0.0001 ? pow(sx, 1.6) : 0.0;
         float streaks = 0.55 + 0.45 * sin(vUv.x * 16.0 + uTime * 0.55) * cos(vUv.x * 7.0 - uTime * 0.35);
-        float alpha = verticalFade * edgeFade * streaks * 0.22 * uIntensity;
+        float alpha = clamp(verticalFade * edgeFade * streaks * 0.22 * uIntensity, 0.0, 1.0);
         if (alpha < 0.004) discard;
-        gl_FragColor = vec4(uColor, alpha);
+        gl_FragColor = vec4(clamp(uColor, 0.0, 4.0), alpha);
       }
     `,
   });

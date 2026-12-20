@@ -581,7 +581,9 @@ export function createBiosphereMaterial(arch: MarineArchetype): THREE.ShaderMate
         }
 
         vec4 worldPos = modelMatrix * instanceMatrix * vec4(p, 1.0);
-        vNormalW = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);
+        vec3 rawNw = mat3(modelMatrix) * mat3(instanceMatrix) * normal;
+        float nLen = length(rawNw);
+        vNormalW = nLen > 0.0001 ? rawNw / nLen : vec3(0.0, 1.0, 0.0);
         vec4 mv = viewMatrix * worldPos;
         vDist = -mv.z;
         gl_Position = projectionMatrix * mv;
@@ -607,8 +609,13 @@ export function createBiosphereMaterial(arch: MarineArchetype): THREE.ShaderMate
       varying vec3 vNormalW;
       varying float vDist;
 
+      vec3 safeNormalize(vec3 v) {
+        float l = length(v);
+        return l > 0.0001 ? v / l : vec3(0.0, 1.0, 0.0);
+      }
+
       void main() {
-        vec3 n = normalize(vNormalW);
+        vec3 n = safeNormalize(vNormalW);
         int archId = int(uArchId + 0.5);
         int pat = int(vParams.w + 0.5);
         vec3 col = vColor1;
@@ -653,14 +660,15 @@ export function createBiosphereMaterial(arch: MarineArchetype): THREE.ShaderMate
           col = mix(col, vColor3, smoothstep(0.45, 0.85, vLocalPos.y) * 0.58);
         }
 
-        float ndl = max(dot(n, normalize(uSunDir)), 0.0);
+        float ndl = max(dot(n, safeNormalize(uSunDir)), 0.0);
         float lightMix = mix(0.45, 1.15, clamp(ndl * 0.82 + 0.22, 0.0, 1.0));
         lightMix *= mix(1.0, 0.52, uNight * 0.75);
         lightMix += uLightning * 0.55 + uCausticMul * 0.08;
 
         vec3 lit = col * lightMix;
         // Subtle specular sheen for wet scales
-        lit += vec3(0.42, 0.76, 0.92) * pow(max(dot(n, vec3(0.0, 1.0, 0.0)), 0.0), 4.0) * 0.16 * uCausticMul;
+        float specDot = max(dot(n, vec3(0.0, 1.0, 0.0)), 0.0);
+        lit += vec3(0.42, 0.76, 0.92) * (specDot > 0.0001 ? pow(specDot, 4.0) : 0.0) * 0.16 * uCausticMul;
 
         // Bioluminescence + flash pulse (lure tip, firefly squid, night boost!)
         int arch = int(uArchId + 0.5);
@@ -671,7 +679,7 @@ export function createBiosphereMaterial(arch: MarineArchetype): THREE.ShaderMate
         float fogAmt = smoothstep(uFogNear, uFogFar, vDist);
         vec3 finalCol = mix(lit, uFogColor, clamp(fogAmt, 0.0, 1.0));
         float alpha = arch == 6 ? (0.66 + vFx.x * 0.18) : 1.0;
-        gl_FragColor = vec4(finalCol, alpha);
+        gl_FragColor = vec4(clamp(finalCol, 0.0, 6.0), clamp(alpha, 0.0, 1.0));
       }
     `,
   });
