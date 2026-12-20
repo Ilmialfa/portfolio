@@ -115,7 +115,7 @@ function devPortfolioSavePlugin() {
 }
 
 export default defineConfig({
-  site: 'https://ocean-portfolio-beta.vercel.app',
+  site: 'https://ilmialfaridzi.vercel.app',
   output: 'static',
   vite: {
     plugins: [devPortfolioSavePlugin()],
