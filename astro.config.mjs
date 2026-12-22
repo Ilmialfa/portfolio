@@ -115,7 +115,7 @@ function devPortfolioSavePlugin() {
 }
 
 export default defineConfig({
-  site: 'https://ilmialfaridzi.vercel.app',
+  site: 'https://ilmialfaridzi.my.id',
   output: 'static',
   vite: {
     plugins: [devPortfolioSavePlugin()],

@@ -158,25 +158,47 @@ button, input, textarea, select { font-family: inherit; }
 .world-diamond {
   position: fixed; transform: translate(-50%, -50%);
   pointer-events: auto; background: transparent; border: none; cursor: pointer;
-  display: flex; flex-direction: column-reverse; align-items: center; gap: 0.38rem;
+  display: flex; flex-direction: column-reverse; align-items: center; gap: 0.42rem;
   padding: 0.25rem;
 }
 .world-diamond-sq {
-  width: 16px; height: 16px; transform: rotate(45deg);
+  width: 14px; height: 14px; transform: rotate(45deg);
   background: #ffffff; border: 2.5px solid #0f172a;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
-  transition: transform 0.14s ease;
+  transition: transform 0.14s ease, width 0.14s ease, height 0.14s ease;
 }
 .world-diamond:hover .world-diamond-sq, .world-diamond.primary .world-diamond-sq {
+  width: 16px; height: 16px;
   transform: rotate(45deg) scale(1.22);
 }
 .world-diamond-label {
+  display: none;
+  align-items: center; gap: 0.45rem;
   background: rgba(12, 12, 18, 0.92); color: #fff;
   font-family: var(--font-display); font-size: 0.68rem; font-weight: 700;
-  letter-spacing: 0.06em; text-transform: uppercase;
-  padding: 0.28rem 0.6rem; border: 1px solid rgba(255, 255, 255, 0.28);
+  letter-spacing: 0.05em; text-transform: uppercase;
+  padding: 0.28rem 0.48rem 0.28rem 0.62rem;
+  border: 1px solid rgba(255, 255, 255, 0.30);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.42);
   white-space: nowrap;
 }
+.world-diamond.primary .world-diamond-label,
+.world-diamond:hover .world-diamond-label,
+.world-diamond:focus-visible .world-diamond-label {
+  display: inline-flex;
+}
+.world-enter-key {
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--bs-crimson); color: #fff;
+  font-family: var(--font-display); font-size: 0.6rem; font-weight: 700;
+  letter-spacing: 0.04em; text-transform: none;
+  padding: 0.14rem 0.38rem;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 4px;
+  line-height: 1.1;
+}
+.world-diamond:hover .world-enter-key { background: var(--bs-crimson-hover); }
+.world-diamond.primary { z-index: 2; }
 
 /* ── Backdrops & Modals ── */
 .bs-backdrop {

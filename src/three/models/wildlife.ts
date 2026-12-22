@@ -452,34 +452,12 @@ export function createMarineWildlife(publications: PublicationItem[]): WildlifeC
         }
       }
 
-      // Patrol Predators (Hutan Kelp forest breaks aggro!)
-      const hiddenInKelp = Math.hypot(playerPos.x + 66, playerPos.z - 30) < 35;
+      // Patrol sharks calmly as ambient wildlife (no chasing player!)
       for (const p of predators) {
-        const distPlayer = p.pos.distanceTo(playerPos);
-        const distHome = p.pos.distanceTo(p.home);
-        let speed = 5.4;
-        if (distPlayer < 26 && distHome < 54 && playerPos.y < -2.2 && !hiddenInKelp) {
-          if (predatorImmune) {
-            // Flee away from giant evolved player!
-            tmpDir.subVectors(p.pos, playerPos).normalize();
-            tmpTarget.copy(p.pos).addScaledVector(tmpDir, 14);
-            speed = 11.5;
-            p.chasing = false;
-          } else {
-            // Chase small player!
-            tmpTarget.copy(playerPos);
-            speed = 9.2;
-            p.chasing = true;
-            chasedByPredator = true;
-            if (distPlayer < 3.0) {
-              predatorPush = new THREE.Vector3().subVectors(playerPos, p.pos).normalize().multiplyScalar(16);
-            }
-          }
-        } else {
-          const a = time * 0.25 + p.phase;
-          tmpTarget.set(p.home.x + Math.cos(a) * 18, p.home.y + Math.sin(time * 0.8 + p.phase) * 1.8, p.home.z + Math.sin(a) * 18);
-          p.chasing = false;
-        }
+        const a = time * 0.25 + p.phase;
+        tmpTarget.set(p.home.x + Math.cos(a) * 18, p.home.y + Math.sin(time * 0.8 + p.phase) * 1.8, p.home.z + Math.sin(a) * 18);
+        p.chasing = false;
+        const speed = 5.4;
         tmpVec.copy(tmpTarget).sub(p.pos);
         if (tmpVec.lengthSq() > 0.1) {
           tmpVec.normalize();

@@ -444,8 +444,8 @@ export class BiosphereSystem {
               // Pufferfish / Porcupinefish inflates defensively!
               o.puffAmt = Math.min(1, o.puffAmt + safeDt * 3.8);
               speedNorm = 0.85;
-            } else if (sp.threat === 'skittish' || (sp.threat === 'predator' && predatorImmune && distPlayer < 12)) {
-              // Flee away from player!
+            } else if (sp.threat === 'skittish' && distPlayer < 12) {
+              // Flee gently away from player (predators remain calm ambient swimmers!)
               this.tmpVec.subVectors(o.pos, playerPos);
               if (this.tmpVec.lengthSq() > 0.01) {
                 this.tmpVec.normalize();
@@ -465,11 +465,6 @@ export class BiosphereSystem {
                   o.flashAmt = 0.9;
                 }
               }
-            } else if (sp.threat === 'predator' && !predatorImmune && distPlayer < 11.5 && sp.habitat !== 'cave') {
-              // Brief lunge toward small clownfish!
-              targetX = playerPos.x; targetY = playerPos.y; targetZ = playerPos.z;
-              moveRate = sp.speed * 1.1;
-              speedNorm = 0.95;
             }
 
             if ((sp.effect === 'spark' || sp.effect === 'biolum_flash') && o.fxCooldown <= 0 && distPlayer < 9.5) {

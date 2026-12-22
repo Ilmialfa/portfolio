@@ -1517,18 +1517,7 @@ export class OceanWorld {
         this.callbacks.onCue(`Biota Baru: ${bioRes.newlyDiscovered.nameId} (${disc}/${total})`, '#2dd4bf');
       }
     }
-    this.chasedByPredator = eco.chasedByPredator;
-    if (eco.chasedByPredator && this.predatorAlertCooldown <= 0) {
-      this.predatorAlertCooldown = 6.5;
-      this.audio.playSharkAlert();
-      this.callbacks.onCue('Awas! Hiu mengejarmu — lari atau bersembunyi di hutan kelp!', '#fb7185');
-    }
-    if (eco.predatorPush && this.stingCooldown <= 0) {
-      this.stingCooldown = 1.8;
-      this.fishVel.add(eco.predatorPush);
-      this.camShake = 0.48;
-      this.audio.playCatBump();
-    }
+    this.chasedByPredator = false;
 
     // Collect spinning Golden Ocean Coins!
     const pickupR = 2.4 + sp.radius * 0.85;
@@ -1617,7 +1606,7 @@ export class OceanWorld {
     // Nearest interactable monument / messenger creature!
     let closest: MonumentPayload | null = null;
     let closestLabel: string | null = null;
-    let closestDist = 16.5 + sp.radius;
+    let closestDist = 10.5 + sp.radius;
     for (const m of this.monuments.items) {
       const d = this.fishPos.distanceTo(m.worldPos);
       if (d < closestDist) {
@@ -1627,7 +1616,7 @@ export class OceanWorld {
       }
     }
     this.nearbyMonument = closest;
-    this.nearbyPrompt = closestLabel ? `E / Tap: ${closestLabel}` : null;
+    this.nearbyPrompt = closestLabel ? `Enter: ${closestLabel}` : null;
   }
 
   private computeNearbyScreenMarkers(): NearbyMarkerScreen[] {
@@ -1637,7 +1626,7 @@ export class OceanWorld {
     const list: (NearbyMarkerScreen & { rawD: number })[] = [];
     for (const m of this.monuments.items) {
       const dist = this.fishPos.distanceTo(m.worldPos);
-      if (dist > 34) continue;
+      if (dist > 26) continue;
       this.tmpProj.copy(m.worldPos);
       this.tmpProj.y += 1.4;
       this.tmpProj.project(this.camera);
@@ -1651,12 +1640,16 @@ export class OceanWorld {
         x: sx,
         y: sy,
         distance: dist,
-        isPrimary: dist < 12.5 + this.currentSpecies.radius,
+        isPrimary: false,
         accent: m.accent,
         rawD: dist,
       });
     }
     list.sort((a, b) => a.rawD - b.rawD);
+    // Only show title + Enter badge on the SINGLE closest object when genuinely approached!
+    if (list.length > 0 && list[0].rawD < 10.5 + this.currentSpecies.radius) {
+      list[0].isPrimary = true;
+    }
     return list.slice(0, 4).map(({ rawD: _r, ...rest }) => rest);
   }
 
@@ -1916,7 +1909,7 @@ export class OceanWorld {
 
   private onKeyDown = (e: KeyboardEvent): void => {
     if (this.inputBlocked) return;
-    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLButtonElement || e.target instanceof HTMLAnchorElement) return;
     this.keys.add(e.code);
     if (this.phase === 'explore') {
       if (e.code === 'KeyC') this.toggleCameraMode();

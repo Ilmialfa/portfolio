@@ -990,8 +990,8 @@ const initialDesc = seedData.profile.tagline;
       syncInputBlock();
     }
 
-    // ── Projected Crisp 2D Diamond World Markers (Keyed DOM reconciliation — zero detachment!) ──
-    const markerNodes = new Map<string, { btn: HTMLButtonElement; sq: HTMLSpanElement; lbl: HTMLSpanElement }>();
+    // ── Projected Crisp 2D Diamond World Markers (label + Enter badge ONLY on closest approached item!) ──
+    const markerNodes = new Map<string, { btn: HTMLButtonElement; sq: HTMLSpanElement; lbl: HTMLSpanElement; txt: HTMLSpanElement; key: HTMLElement }>();
     function renderMarkers(state: WorldHudState) {
       if (state.phase !== 'explore') {
         worldMarkersEl.replaceChildren();
@@ -1008,21 +1008,24 @@ const initialDesc = seedData.profile.tagline;
           btn.dataset.monId = m.id;
           const sq = el('span', 'world-diamond-sq');
           const lbl = el('span', 'world-diamond-label');
+          const txt = el('span', 'world-diamond-text');
+          const key = el('kbd', 'world-enter-key', 'Enter ↵');
+          lbl.append(txt, key);
           btn.append(sq, lbl);
           btn.addEventListener('click', () => {
             const id = btn.dataset.monId;
             if (id) world?.openMonumentById(id);
           });
           worldMarkersEl.append(btn);
-          entry = { btn, sq, lbl };
+          entry = { btn, sq, lbl, txt, key };
           markerNodes.set(m.id, entry);
         }
         entry.btn.className = m.isPrimary ? 'world-diamond primary' : 'world-diamond';
         entry.btn.style.left = `${m.x}px`;
         entry.btn.style.top = `${m.y}px`;
+        entry.btn.setAttribute('aria-label', m.label);
         entry.sq.style.borderColor = m.accent;
-        entry.lbl.textContent = m.label;
-        entry.lbl.style.display = m.isPrimary ? 'inline-block' : 'none';
+        entry.txt.textContent = m.label;
       }
       for (const [id, entry] of markerNodes) {
         if (!alive.has(id)) {
