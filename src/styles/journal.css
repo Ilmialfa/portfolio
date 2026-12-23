@@ -23,6 +23,11 @@ body:has(.logbook){background:#f7efd9;color:#2d2216;border-top:9px solid #805632
 .logbook .example h2{margin:.5rem 0;font-size:25px}.logbook summary{cursor:pointer;color:#07574d;font-weight:650}
 .logbook [hidden]{display:none!important}
 @media(max-width:660px){.logbook .catalogue{display:block}.logbook nav{gap:15px}.logbook .eyebrow{margin-top:2rem}}
+.logbook .quick-cv{margin:1.35rem 0;padding:1rem 0;border-block:1px solid #b18c5c80}
+.logbook h2[id]{scroll-margin-top:20px}
+.logbook :focus-visible{outline:3px solid #c9761a;outline-offset:5px}
+@page{size:A4;margin:15mm}
+@media print{.logbook.brief .catalogue article .links{display:none}.logbook.brief h2{margin:.67rem 0}.logbook.brief article{padding:.34rem 0}.logbook .links{margin:.4rem 0}.logbook p{orphans:3;widows:3}}
 @media print{body:has(.logbook){background:white;border:0}.logbook{font-size:10pt;line-height:1.35;padding:0}.logbook article,.logbook li{break-inside:avoid;padding:.55rem 0}.logbook h1{font-size:29pt}.logbook h2{font-size:18pt;margin:1rem 0;break-after:avoid}.logbook h3,.logbook h3 a{font-size:12pt}.logbook header,.logbook button,.logbook .noprint,.logbook nav,.logbook .brief-hide,.logbook.brief .archive{display:none}.logbook a{color:inherit;font-size:10pt}.logbook .catalogue{display:block}.logbook .eyebrow{margin-top:0} .logbook footer{margin-top:1rem}}
 .logbook .example label,.logbook .example output{display:block;margin:12px 0}
 .logbook select{padding:8px 12px;font:inherit;color:#47290c;border:1px solid #be9464;border-radius:5px;background:#fff6df}

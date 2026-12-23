@@ -7,10 +7,17 @@ const order=[...projects].sort((a,b)=>Number(highlights.includes(b.id))-Number(h
 ---
 <Journal title="Curriculum vitae">
   <p class="eyebrow">{p.location} &nbsp; / &nbsp; Portofolio</p><h1>{p.name}</h1>
-  <strong>{p.role}</strong><p>{p.bio}</p>
+  <strong>{p.role}</strong>
+  <nav class="quick-cv" aria-label="Ringkasan portofolio">
+    <a href="#karya">{projects.length} proyek</a>
+    <a href="#pengalaman">{experiences.length} pengalaman</a>
+    <a href="#riset">{publications.length} publikasi</a>
+    <a href={'mailto:'+p.email}>Hubungi Ilmi ↗</a>
+  </nav>
+  <p>{p.bio}</p>
   <div class="links"><a href={'mailto:'+p.email}>{p.email}</a><a href={'tel:'+p.phone}>{p.phone}</a>
    {socials.filter(s=>s.enabled && s.platform!=='email' && safe(s.url)).map(s=><a href={safe(s.url)}>{s.label} ↗</a>)}</div>
-  <nav><a href="#karya">Proyek</a><a href="#pengalaman">Pengalaman</a><a href="#riset">Publikasi</a><a href="#prestasi">Prestasi</a><a href="#organisasi">Kepanitiaan</a></nav>
+  <nav><a href="#pendidikan">Pendidikan</a><a href="#prestasi">Prestasi</a><a href="#organisasi">Kepanitiaan</a></nav>
   <div class="links" id="print-cv" hidden><button data-size="brief">Cetak ringkas</button><button data-size="full">Cetak lengkap</button></div>
   <h2>Keahlian</h2><p>{skills.map(s=>s.name).join(' · ')}</p>
   <h2 id="karya">Karya <span class="archive">({projects.length})</span></h2>
@@ -19,7 +26,7 @@ const order=[...projects].sort((a,b)=>Number(highlights.includes(b.id))-Number(h
   <h2 id="pengalaman">Pengalaman</h2>
   <div hidden class="role-filter"><input type="search" aria-label="Cari peran atau organisasi" placeholder="Cari peran atau organisasi"/><output aria-live="polite"></output></div>
   <div id="roles">{experiences.map((a,i)=><article class:list={{archive:i>=3}}><h3>{a.role} · {a.organization}</h3><small>{a.period} &nbsp; {a.location}</small><p>{a.description}</p>{a.highlights?.length>0&&<details class="noprint"><summary>Rincian peran</summary><ul>{a.highlights.map(h=><li>{h}</li>)}</ul></details>}</article>)}
-  </div><h2>Pendidikan</h2>{education.map(a=><article><h3>{a.institution}</h3><small>{a.degree} · {a.period} · {a.score}</small><p class="archive">{a.description}</p></article>)}
+  </div><h2 id="pendidikan">Pendidikan</h2>{education.map(a=><article><h3>{a.institution}</h3><small>{a.degree} · {a.period} · {a.score}</small><p class="archive">{a.description}</p></article>)}
   <section class="archive"><h2 id="riset">Publikasi dan karya tulis</h2>{publications.map(a=><article><h3><a href={'/publikasi/'+a.id+'/'}>{a.title}</a></h3><small>{a.year} · {a.venue}</small><p>{a.description}</p></article>)}
   <h2 id="prestasi">Prestasi</h2>{achievements.map(a=><article><h3>{a.title}</h3><small>{a.year} · {a.issuer} · {a.level}</small><p>{a.description}</p>{safe(a.credentialUrl)&&<a href={safe(a.credentialUrl)}>Lihat bukti ↗</a>}</article>)}
   <h2 id="organisasi">Kepanitiaan</h2>
