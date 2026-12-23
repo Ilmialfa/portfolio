@@ -48,7 +48,7 @@ const {item:p}=Astro.props;
    <h2>Simulasi presensi lokal</h2><p>Tandai tiga peserta contoh untuk melihat jumlah hadir. Simulasi berjalan di peramban dan tidak terhubung ke data acara.</p>
    <form id="attendance" hidden>
      {['Ayu','Bima','Citra'].map(n=><label><input style="width:auto;margin:5px" type="checkbox"/>{n}</label>)}
-     <output aria-live="polite">0 dari 3 hadir</output><button type="reset">Mulai ulang</button>
+     <progress max="3" value="0" aria-label="Jumlah peserta hadir"></progress><output aria-live="polite">0 dari 3 hadir · Belum hadir — Ayu, Bima, Citra</output><button type="reset">Mulai ulang</button>
    </form>
   </aside>}
   <div class="links"><a id="back-projects" href="/karya/">← Semua karya</a><a href={'mailto:'+profile.email+'?subject='+encodeURIComponent('Diskusi tentang '+p.title)}>Diskusikan proyek ↗</a></div>
@@ -81,6 +81,16 @@ const {item:p}=Astro.props;
    studio.querySelector('output')!.textContent='Ringkasan untuk pengelola · '+design.value+' pukul '+time.value
  })
  const attendance=document.querySelector('#attendance')
- attendance?.addEventListener('reset',()=>attendance.querySelector('output')!.textContent='0 dari 3 hadir')
- attendance?.addEventListener('change',()=>{attendance.querySelector('output')!.textContent=attendance.querySelectorAll(':checked').length+' dari 3 hadir'})
+ if(attendance){
+   const refresh=()=>{
+     const inputs=[...attendance.querySelectorAll<HTMLInputElement>('input')]
+     const pending=inputs.filter(el=>!el.checked).map(el=>el.parentElement?.textContent)
+     const count=inputs.length-pending.length
+     attendance.querySelector('progress')!.value=count
+     attendance.querySelector('output')!.textContent=count+' dari '+inputs.length+' hadir · '+(pending.length?'Belum hadir — '+pending.join(', '):'Semua peserta hadir')
+   }
+   attendance.addEventListener('reset',()=>queueMicrotask(refresh))
+   attendance.addEventListener('change',refresh)
+   refresh()
+ }
 </script>
