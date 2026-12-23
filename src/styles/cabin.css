@@ -5,7 +5,9 @@ body:has(#canvas-container){
   --paper-light:#fff2cd;--cast:#77350940;
 }
 html[data-cabin=night] body:has(#canvas-container){
- --paper:#422715;--ink:#fff1ce;--muted:#efd1a6;--rule:#f3c87a50;--inlay:#341d0e;--marine:#79dfcb;--button:#5f371c;--paper-light:#54311b;--cast:#13080170
+ color-scheme:dark;
+ --timber:linear-gradient(115deg,#e5974836,transparent 34%,#1d0e0a94),url('/teak.svg') center / 620px 186px,#572a15;
+ --paper:#342014;--ink:#fff1ce;--muted:#efd1a6;--rule:#f3c87a50;--inlay:#341d0e;--marine:#79dfcb;--button:#5f371c;--paper-light:#54311b;--cast:#13080170
 }
 body:has(#canvas-container) :focus-visible{outline:3px solid #ef9d2e;outline-offset:3px}
 .bs-backdrop{background:#071c2a63;backdrop-filter:blur(4px)}
@@ -29,6 +31,14 @@ body:has(#canvas-container) :focus-visible{outline:3px solid #ef9d2e;outline-off
  background:linear-gradient(106deg,transparent 50%,var(--cast)),var(--paper);
  box-shadow:inset 0 0 15px var(--cast);color:var(--ink);scrollbar-color:var(--muted) transparent;scrollbar-width:thin;overscroll-behavior:contain;
 }
+html[data-cabin=night] :is(.bs-menu-body,.octo-board-card,.cv-modal-panel){
+ background:radial-gradient(ellipse at 0 0,#ad673231,transparent 65%),linear-gradient(115deg,#442715,#2e1b12 75%);
+ box-shadow:inset 0 0 0 1px #ce945f80,inset 0 0 22px #160803a6
+}
+html[data-cabin=night] .bs-tab-btn.active{background:linear-gradient(#fae2a9,#c08342);color:#241103}
+.bs-tab-btn:focus-visible{outline-offset:-3px!important}
+.bs-tab-row{scroll-snap-type:x proximity}
+.bs-tab-row button{scroll-snap-align:start}
 .bs-menu-body{padding:26px 30px;gap:.68rem;overflow-x:hidden}
 .bs-menu-body>*{flex-shrink:0}
 .bs-menu-title,.cv-header h2,.cv-section h3{font-family:'Fraunces Variable',Georgia,serif;color:var(--ink);text-align:left;font-weight:520;}
@@ -80,13 +90,21 @@ body:has(#canvas-container) :focus-visible{outline:3px solid #ef9d2e;outline-off
   .bs-menu-topbar{padding:9px 0}
   .bs-menu-grid{grid-template-columns:100%;grid-template-rows:clamp(78px,15dvh,141px) minmax(0,1fr);height:calc(94dvh - 88px);max-height:none}
   .bs-menu-preview{height:auto}
-  .bs-menu-body{padding:16px;gap:10px}
+  html[data-cabin=night] :is(.bs-menu-body,.octo-board-card,.cv-modal-panel){
+ background:radial-gradient(ellipse at 0 0,#ad673231,transparent 65%),linear-gradient(115deg,#442715,#2e1b12 75%);
+ box-shadow:inset 0 0 0 1px #ce945f80,inset 0 0 22px #160803a6
+}
+html[data-cabin=night] .bs-tab-btn.active{background:linear-gradient(#fae2a9,#c08342);color:#241103}
+.bs-tab-btn:focus-visible{outline-offset:-3px!important}
+.bs-tab-row{scroll-snap-type:x proximity}
+.bs-tab-row button{scroll-snap-align:start}
+.bs-menu-body{padding:16px;gap:10px}
   .bs-tab-btn{min-width:fit-content}
   .bs-menu-body .bs-opt-row{flex-wrap:wrap;gap:8px}
   .bs-menu-body .bs-opt-label{font-size:13px}
   .bs-menu-body .bs-outline-btn{min-height:42px}
   .bs-weather-grid,.bs-zone-list{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .octo-card-shell .bs-outline-btn{font-size:12px;min-height:39px}
+  .octo-card-shell .bs-outline-btn{font-size:13px;min-height:44px}
   .octo-actions .bs-outline-btn{width:100%}
   .octo-close{right:-6px}
   .octo-body{font-size:14px}
