@@ -55,7 +55,8 @@ const initialDesc = seedData.profile.tagline;
     </div>
     <div class="preloader-foot">
       <button id="btn-preloader-audio" class="bs-ghost-btn" type="button" aria-label="Alihkan suara">Suara: On</button>
-      <a href="/cv/" id="btn-preloader-cv" class="bs-ghost-btn">Karya &amp; CV ↗</a>
+      <a href="/karya/" class="bs-ghost-btn">Proyek ↗</a>
+      <a href="/cv/" id="btn-preloader-cv" class="bs-ghost-btn">CV ↗</a>
     </div>
   </div>
 
@@ -1560,7 +1561,7 @@ const initialDesc = seedData.profile.tagline;
 
     void world.init().catch((err) => {
       console.error('OceanWorld init error:', err);
-      progressStatus.textContent = 'WebGL tidak tersedia. Buka Karya & CV.';
+      progressStatus.textContent = 'WebGL tidak tersedia. Buka Proyek atau CV.';
       recovery.hidden=false;
       btnStart.disabled = true;
     });

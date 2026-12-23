@@ -20,7 +20,7 @@ export function createOrangeCat(textures: ProceduralTexturePack): OrangeCatContr
   const bodyPivot = new THREE.Group();
   root.add(bodyPivot);
 
-  const furMat = new THREE.MeshStandardMaterial({ map: textures.catFur, roughness: 0.78, metalness: 0.02 });
+  const furMat = new THREE.MeshStandardMaterial({ map: textures.catFur, bumpMap:textures.catFur,bumpScale:.008,roughness:.92,metalness:0 });
   const creamMat = new THREE.MeshStandardMaterial({ color: '#fff7ed', roughness: 0.85 });
   const pinkMat = new THREE.MeshStandardMaterial({ color: '#fb7185', roughness: 0.55 });
   const collarMat = new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.4 });
@@ -163,6 +163,9 @@ export function createOrangeCat(textures: ProceduralTexturePack): OrangeCatContr
   return {
     root,
     update(time, state, phase) {
+      const gaze=Math.max(0,Math.sin(time*1.4-.6))**4
+      bell.rotation.z=.23*Math.sin(time*(state==='stalk'?11:3.1))
+      bell.position.x=.04*Math.sin(bell.rotation.z)
       const blink=1-.94*Math.max(0,Math.cos(time*1.7-2.2))**112
       for(const eye of eyes)eye.scale.y=blink*(eye.material===pupilMat?1.15:1)
       ears.forEach((ear,i)=>ear.rotation.x=.065*Math.sin(time*2.7+i*.1)+.24*Math.max(0,Math.cos(time*2.17+Math.floor(i/2)))**18)
@@ -172,7 +175,7 @@ export function createOrangeCat(textures: ProceduralTexturePack): OrangeCatContr
         bodyPivot.rotation.x = -0.12;
         bodyPivot.rotation.z = 0;
         headGroup.position.set(0, 0.92, -0.58);
-        headGroup.rotation.x = 0.06 + Math.sin(time * 1.4) * 0.04;
+        headGroup.rotation.x = -.09-.23*gaze + Math.sin(time * 1.4) * 0.035;
         headGroup.rotation.z = Math.sin(time * 0.9) * 0.08;
         legPivots[0].rotation.x = 0.06;
         legPivots[1].rotation.x = 0.06;
@@ -180,7 +183,7 @@ export function createOrangeCat(textures: ProceduralTexturePack): OrangeCatContr
         legPivots[3].rotation.x = -0.25;
         tailBase.rotation.z = Math.sin(time * 2.4) * 0.28;
         tailMid.rotation.z = Math.sin(time * 2.4 - 0.6) * 0.36;
-        tailBase.rotation.x = -0.2;
+        tailBase.rotation.x = -.2+.18*gaze;
       } else if (state === 'run') {
         // Real lively feline gallop: phase driven by travel distance!
         const stride = phase * 2.45;
@@ -228,9 +231,9 @@ export function createOrangeCat(textures: ProceduralTexturePack): OrangeCatContr
         legPivots[3].rotation.x = 0.38 * t;
         tailBase.rotation.z = Math.sin(time * 13) * 0.52;
         tailMid.rotation.z = Math.sin(time * 13 - 0.6) * 0.62;
-        tailBase.rotation.x = -0.2;
+        tailBase.rotation.x = -.2+.18*gaze;
       } else if (state === 'lunge') {
-        const lungeAmt=THREE.MathUtils.smoothstep(phase,0,.4)*(1-THREE.MathUtils.smoothstep(phase,.43,1));
+        const lungeAmt=THREE.MathUtils.smoothstep(phase,0,.36)*(1-THREE.MathUtils.smoothstep(phase,.43,1));
         bodyPivot.position.y = -.08+.11*lungeAmt;
         bodyPivot.rotation.x = 0.12 * lungeAmt;
         headGroup.position.set(0, 0.94 + lungeAmt * 0.05, -0.58 - lungeAmt * 0.1);
