@@ -25,9 +25,11 @@ const {item:p}=Astro.props;
    <details hidden><summary>Jelajahi sebab dan akibat</summary>
     <p>Contoh konsep dengan kawanan ikan. Untuk menjalankan sintaks asli gunakan playground Gurindam.</p>
     <form id="shoal">
+      <p>Di contoh ini, satu terumbu menampung empat ikan. Geser jumlah ikan melewati batas untuk melihat kapan kawanan terpisah.</p>
       <label>Jumlah ikan di terumbu <input type="range" value="3" min="1" max="8"/></label>
       <div aria-hidden="true" class="shoal">{Array.from({length:8},(_,i)=><i hidden={i>2}></i>)}</div>
-      <output aria-live="polite">3 ikan · kawanan tetap di terumbu</output>
+      <div class="shoal" aria-hidden="true" id="reef-two" hidden>{Array.from({length:4},()=><i hidden></i>)}</div>
+      <output aria-live="polite">3 ikan · 1 tempat tersisa</output>
     </form>
    </details>
   </aside>}
@@ -52,6 +54,10 @@ const {item:p}=Astro.props;
   <div class="links"><a id="back-projects" href="/karya/">← Semua karya</a><a href={'mailto:'+profile.email+'?subject='+encodeURIComponent('Diskusi tentang '+p.title)}>Diskusikan proyek ↗</a></div>
  </div>
 </Journal>
+<style>
+ #shoal .shoal[hidden],#shoal i[hidden]{display:none}
+ #reef-two{margin-top:6px;background:#1d4764}
+</style>
 <script>
  const query=new URL(location.href).searchParams.get('q')
  const back=document.querySelector<HTMLAnchorElement>('#back-projects')
@@ -60,8 +66,9 @@ const {item:p}=Astro.props;
  const shoal=document.querySelector<HTMLFormElement>('#shoal')
  shoal?.addEventListener('input',()=>{
    const n=Number(shoal.querySelector('input')!.value)
-   shoal.querySelectorAll('i').forEach((f,i)=>f.hidden=i>=n)
-   shoal.querySelector('output')!.textContent=n+' ikan · '+(n>4?'sebagian mencari ruang baru':'kawanan tetap di terumbu')
+   shoal.querySelectorAll('i').forEach((f,i)=>f.hidden=i<8?i>=Math.min(4,n):i-8>=n-4)
+   shoal.querySelector<HTMLElement>('#reef-two')!.hidden=n<=4
+   shoal.querySelector('output')!.textContent=n+' ikan · '+(n>4?'4 di terumbu awal, '+(n-4)+' pindah ke terumbu kedua':n===4?'terumbu tepat penuh':(4-n)+' tempat tersisa')
  })
  const studio=document.querySelector<HTMLFormElement>('#studio')
  studio?.addEventListener('change',()=>{
