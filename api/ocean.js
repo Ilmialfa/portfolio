@@ -75,7 +75,7 @@ export default async function handler(req, res) {
       rate
     );
     if (hits > 20) return fail(429);
-    const board = 'tide:lap:v1';
+    const board = 'tide:circuit3:v2';
     if (data.action === 'list' && fields(data, 'action')) {
       const values = await redis('ZRANGE', board, 0, 19, 'WITHSCORES'),
         rows = [];
@@ -95,7 +95,7 @@ export default async function handler(req, res) {
         !/^[A-Z]{2}$/.test(country) ||
         !species.includes(fish) ||
         !bounded(ms, 3600000) ||
-        ms < 7000
+        ms < 45000
       )
         return fail(400);
       await redis('ZADD', board, 'LT', ms, JSON.stringify({ name, country, species: fish }));

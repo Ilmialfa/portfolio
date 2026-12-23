@@ -141,7 +141,7 @@ export class OceanWorld {
     this.persist();
   }
   public travel(id: string) {
-    this.race.start = 0;
+    this.race.stop();
     this.autopilotGoal = null;
     this.strandedOn = 'none';
     this.airborne = false;
@@ -161,7 +161,7 @@ export class OceanWorld {
       cave: [132, -18, -91, 0],
       exit: [119, -17, -101, 2.16],
       reef: [-2, -8, -19, 0],
-      race: [-24, -7, -26, 0.75],
+      race: [-38, -10, -86, 1.02],
     };
 
     if(id==='kelp')this.wildlife.observeKelp(this.simTime)
@@ -187,6 +187,7 @@ export class OceanWorld {
     }
     if (id === 'race') {
       this.race.begin();
+      this.stingTimer=0;this.slowUntil=0;this.surveyYaw=0;this.cameraMode='third'
       this.callbacks.onCue('Hijau mempercepat, hindari merah', '#5effdc');
     }
   }
@@ -194,10 +195,10 @@ export class OceanWorld {
     return !!this.race.start;
   }
   public get timing() {
-    return this.racing ? clock(performance.now() - this.race.start) + '   ·   ' + this.race.gate + '/12' : '';
+    return this.racing ? this.race.status : '';
   }
   public stopRace() {
-    this.race.start = 0;
+    this.race.stop();
   }
   // A fixed light count keeps culling from changing program variants at zone boundaries.
   private fixtures: THREE.PointLight[] = [];
@@ -269,9 +270,9 @@ export class OceanWorld {
     for (const c of this.reefWorld.coins) c.mesh.visible = !above && !c.collected && p.distanceToSquared(c.position) < 30 ** 2;
     for (const m of this.wildlife.root.children)
       if (m instanceof THREE.Group) m.visible = p.distanceToSquared(m.position) < 52 ** 2;
-    this.race.root.visible = p.length() < 215 && this.phase === 'explore' && p.y < 1.5 && (this.racing||Math.hypot(p.x+24,p.z+26)<12||p.distanceToSquared(this.race.barrel)<12**2);
+    this.race.root.visible = this.phase === 'explore' && p.y < 1.5 && (this.racing||Math.hypot(p.x+24,p.z+26)<12||p.distanceToSquared(this.race.barrel)<12**2);
     this.race.flow.opacity = THREE.MathUtils.smoothstep(this.racing ? 50 : Math.hypot(p.x, p.z), 26, 49);
-    this.race.gates.forEach((m) => (m.visible = this.racing || p.distanceToSquared(m.position) < 30 ** 2));
+
   }
   private container: HTMLElement;
   private callbacks: OceanWorldCallbacks;
@@ -1034,7 +1035,7 @@ export class OceanWorld {
       stats:()=>this.profile(),
       setQuality:(quality:'high'|'medium'|'low')=>this.setQuality(quality),
       getState: () => ({
-        fps:this.currentFps,calls:this.renderer.info.render.calls,triangles:this.renderer.info.render.triangles,quality:this.data.settings.quality,land:this.running,slow:this.slowUntil>performance.now(),race:this.race.progress,
+        fps:this.currentFps,calls:this.renderer.info.render.calls,triangles:this.renderer.info.render.triangles,quality:this.data.settings.quality,land:this.running,slow:this.slowUntil>performance.now(),race:this.race.progress,lap:this.race.lap,gate:this.race.gate,lane:this.race.lane,clears:this.race.clears,hits:this.race.hits,
         phase: this.phase,
         weather: this.weather.state.id,
         stormAmt: this.weather.state.stormAmt,
@@ -1736,12 +1737,28 @@ export class OceanWorld {
 
     // Integrate position
     if(this.racing){
-      this.fishYaw=this.race.step(dt,rawIn.turn,rawIn.fwd,dash,p)
+      this.fishYaw=this.race.step(dt,rawIn.turn,rawIn.fwd,dash,p,this.inputBlocked||document.hidden)
+      this.turnRate=THREE.MathUtils.damp(this.turnRate,-rawIn.turn,8,dt)
+      if(this.race.event==='blast'){
+        const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches
+        this.race.sparks.visible=!reduced
+        this.race.shock.position.copy(p)
+        this.race.shock.lookAt(this.camera.position)
+        this.race.shock.material.color.set('#ffb361')
+        this.slowUntil=performance.now()+(reduced?220:640)
+        if(!reduced)this.camShake=.32
+        this.spawnBurst(p,reduced?12:64,9,4)
+        this.audio.playThunderDelayed(6,.58)
+      }else if(this.race.event==='boost'){
+        this.spawnBurst(p,18,4,2);this.audio.playCoinChime()
+      }else if(this.race.event==='lap')this.audio.playLevelUp()
       this.fishVel.setScalar(0);this.orbitYawOffset=0
       if(this.race.progress>=1){
-        const ms=Math.round(performance.now()-this.race.start),species=sp.id;this.stopRace()
-        this.complete('race')
-        window.dispatchEvent(new CustomEvent('ocean-finish',{detail:{ms,species}}))
+        const ms=Math.round(this.race.elapsed),species=sp.id
+        const {lapTimes,clears,hits,qualified,bestCombo}=this.race
+        this.stopRace()
+        if(qualified)this.complete('race')
+        window.dispatchEvent(new CustomEvent('ocean-finish',{detail:{ms,species,lapTimes,clears,hits,qualified,bestCombo}}))
       }
     }else if(this.running){
       const oldX=p.x,oldZ=p.z
@@ -1762,6 +1779,8 @@ export class OceanWorld {
     }else this.fishPos.addScaledVector(this.fishVel, dt);
     if(dash&&!this.running&&!this.racing&&this.fishVel.length()>9&&performance.now()>this.boomReady&&p.distanceTo(this.race.barrel)<2.8){
       this.slowUntil=performance.now()+1490;this.boomReady=this.slowUntil+5500
+      this.race.sparks.visible=!matchMedia('(prefers-reduced-motion:reduce)').matches
+      this.race.shock.material.color.set('#a7fff9')
       this.race.shock.position.copy(this.race.barrel);this.race.shock.lookAt(this.camera.position)
       this.fishVel.subVectors(p,this.race.barrel).setY(0).normalize().multiplyScalar(12);this.fishVel.y=8;this.camShake=1.3;this.audio.playThunderDelayed(4,1)
       this.spawnBurst(p,80,14,6)
@@ -1795,10 +1814,10 @@ export class OceanWorld {
     }
 
     // Pitch follows vertical swim
-    const targetPitch = THREE.MathUtils.clamp(this.fishVel.y * 0.048, -0.58, 0.58);
+    const targetPitch = this.racing?this.race.pitch:THREE.MathUtils.clamp(this.fishVel.y * 0.048, -0.58, 0.58);
     this.fishPitch = THREE.MathUtils.damp(this.fishPitch, targetPitch, 8,dt);
 
-    const speed = this.fishVel.length();
+    const speed = this.racing?this.race.speed:this.fishVel.length();
     if(this.boundaryWarn&&this.fishPos.y> -6)this.orbitPitch=Math.max(this.orbitPitch,.55)
     const animMode: FishAnimMode = this.stingTimer > 0 ? 'stun' : this.strandedOn !== 'none' ? 'flop' : 'swim';
     this.heroFish.root.position.copy(this.fishPos);
@@ -1811,7 +1830,7 @@ export class OceanWorld {
     this.coast.player.root.visible=this.running&&this.firstPersonBlend<.86
     this.coast.player.root.position.copy(p);this.coast.player.root.rotation.y=this.fishYaw
     this.coast.player.move(time,Math.min(1,speed/4))
-    this.heroFish.root.scale.setScalar(1);this.heroFish.update(time, speed, this.turnRate, animMode, 0);
+    this.heroFish.root.scale.setScalar(this.racing?[1,1,.59,.94,.68,.75,.31,.10][sp.level-1]:1);this.heroFish.update(time, speed, this.turnRate, animMode, 0);
 
     // Fish headlamp light turns on automatically in dark deep trench & secret cave (softened inside cave so gold coins stay crisp!)
     this.fishHeadlamp.position.copy(this.fishPos).addScaledVector(this.tmpVecD.set(forwardX, 0.4, forwardZ), 2.0);
@@ -1836,7 +1855,7 @@ export class OceanWorld {
       this.audio.playBubble(0.14);
     }
     const stingDir = eco.stungByJelly || bioRes.stungByBio;
-    if (stingDir && this.stingCooldown <= 0) {
+    if (!this.racing && stingDir && this.stingCooldown <= 0) {
       const dmg = 1 - sp.stingResist;
       if (dmg > 0.08) {
         this.stingTimer = 1.25 * dmg;
@@ -1887,7 +1906,7 @@ export class OceanWorld {
     this.camDist=THREE.MathUtils.damp(this.camDist,this.zoomTarget,10,dt)
     const veranda=this.running&&Math.abs(p.z-25)<10?THREE.MathUtils.smoothstep(p.x,19.7,25.55):0
     const framing=sp.level<=2&&!this.running ? 1-THREE.MathUtils.smoothstep(p.distanceToSquared(this.observationPoint),6,60):0
-    const distScaled = framing*1.32+(this.running?THREE.MathUtils.lerp(this.camDist*1.17*(this.camera.aspect<.8?1.52:1),3.72,veranda):this.camDist * (sp.id==='whale'?3.4:sp.id==='orca'?1.75:sp.level<=2?(sp.level===1?.143:.170)+.031*(1-pause):.89) * (this.camera.aspect < 0.8 ? 1.52 : 1.0));
+    const distScaled = this.racing?(sp.level<=2?2.64:5.25)*(this.camera.aspect<.8?1.28:1):framing*1.32+(this.running?THREE.MathUtils.lerp(this.camDist*1.17*(this.camera.aspect<.8?1.52:1),3.72,veranda):this.camDist * (sp.id==='whale'?3.4:sp.id==='orca'?1.75:sp.level<=2?(sp.level===1?.143:.170)+.031*(1-pause):.89) * (this.camera.aspect < 0.8 ? 1.52 : 1.0));
     const horizDist = Math.cos(this.orbitPitch) * distScaled;
     const vertDist = Math.sin(this.orbitPitch) * distScaled;
     const desiredCamX = this.fishPos.x + Math.sin(totalYaw) * horizDist;
@@ -1923,6 +1942,10 @@ export class OceanWorld {
     if(!this.running&&sp.level<=2){
       const lead=distScaled*.3,side=(this.camera.aspect<.8?.016:.19)+framing*(this.camera.aspect<.8?.105:.145)
       this.tmpVecB.set(p.x-Math.sin(totalYaw)*lead+Math.cos(totalYaw)*side*distScaled,p.y+distScaled*(.095+.149*framing),p.z-Math.cos(totalYaw)*lead-Math.sin(totalYaw)*side*distScaled)
+    }
+    if(this.racing){
+      this.race.path.getPointAt((this.race.progress*this.race.laps+.022)%1,this.tmpVecB)
+      this.tmpVecB.y+=.78
     }
     this.heroFish.root.updateMatrixWorld(true);
     if(framing>0 && (this.observationSubject==='shark'||this.observationSubject==='kelp'||this.observationSubject==='pelagic')){
@@ -2142,11 +2165,18 @@ export class OceanWorld {
   }
 
   private updateBurstParticles(dt: number): void {
+    const bubbles=this.burstPoints.material as THREE.PointsMaterial
+    bubbles.size=this.racing?.074:.25
+    bubbles.opacity=this.racing?.47:.67
     let anyB = false;
     for (let i = 0; i < this.burstCount; i++) {
       if (this.burstLife[i] <= 0) continue;
       anyB = true;
       this.burstLife[i] -= dt;
+      const b=i*3,c=this.camera.position
+      if(this.burstLife[i]<=0||(this.burstPos[b]-c.x)**2+(this.burstPos[b+1]-c.y)**2+(this.burstPos[b+2]-c.z)**2<.68){
+        this.burstLife[i]=0
+      }
       if (this.burstLife[i] <= 0) this.burstPos[i * 3 + 1] = -999;
       else {
         this.burstPos[i * 3] += this.burstVel[i * 3] * dt;
@@ -2196,13 +2226,14 @@ export class OceanWorld {
     const elapsed=Math.max((ts-this.lastTs)/1000,.001)
     const real=Math.min(elapsed,.065)
     const remaining=this.slowUntil-ts
-    const dt=real*(remaining>1400?0:remaining>0?.25:1)
+    const dt=this.racing?real:real*(remaining>1400?0:remaining>0?.25:1)
     this.race.shock.visible=remaining>0
     if(remaining>0){
-      const a=1-remaining/1500
-      this.race.shock.scale.setScalar(.3+a*8);this.race.shock.material.opacity=1-a
+      const a=Math.max(0,1-remaining/(this.racing?640:1500))
+      this.race.sparks.material.opacity=(1-a)*.96
+      this.race.shock.scale.setScalar(.22+a*(this.racing?4:8));this.race.shock.material.opacity=1-a
     }
-    this.race.flow.map!.offset.x=-this.simTime*.5
+    this.race.flow.map!.offset.x=-this.simTime*(matchMedia('(prefers-reduced-motion:reduce)').matches?.24:.76)
     this.lastTs = ts;
     this.simTime += dt;
 
@@ -2410,7 +2441,8 @@ export class OceanWorld {
   };
 
   private onVisibilityChange = (): void => {
-    if (!document.hidden) this.lastTs = performance.now();
+    if (!document.hidden) this.race.previous=this.lastTs=performance.now();
+    else this.keys.clear()
   };
 
   private bindEvents(): void {

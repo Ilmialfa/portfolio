@@ -8,7 +8,7 @@ const initialDesc = seedData.profile.tagline;
 ---
 
 <BaseLayout title={initialTitle} description={initialDesc}>
-  <output id="timing"></output>
+  <output id="timing" aria-live="off"></output>
   <div id="ocean-recovery" hidden role="alert"><strong>Tampilan laut terhenti.</strong><a href="/cv/">Baca CV</a><a href="/">Muat ulang</a></div>
   <nav id="dive-tour" aria-label="Tur pilihan" hidden>
     <button id="tour-prev" type="button" aria-label="Titik sebelumnya">←</button>
@@ -560,7 +560,8 @@ const initialDesc = seedData.profile.tagline;
     let scores: Score[] = [],
       racer = { name: '', country: 'ID' };
     try {
-      scores = JSON.parse(localStorage.getItem('laps') || '[]');
+      const stored:unknown=JSON.parse(localStorage.getItem('laps.circuit3')||'[]')
+      if(Array.isArray(stored))scores=stored.filter(s=>s&&Number.isSafeInteger(s.ms)&&s.ms>=45000&&typeof s.name==='string'&&typeof s.country==='string'&&FISH_SPECIES.some(f=>f.id===s.species)).slice(0,30)
     } catch {}
     async function request(body: unknown) {
       if (import.meta.env.PUBLIC_OCEAN_SYNC !== '1') return null;
@@ -575,11 +576,26 @@ const initialDesc = seedData.profile.tagline;
         return null;
       }
     }
+    type RaceResult = {ms:number; species:string;lapTimes:number[];clears:number;hits:number;qualified:boolean;bestCombo:number}
+    let lastRace:RaceResult|null=null
     async function ranking() {
       closeMenu();
       modalContent.replaceChildren(el('div', 'octo-kicker', 'BALAP ARUS'), el('h3', 'octo-title', 'Catatan waktu'));
-      const status = el('p', 'octo-meta', 'Peringkat perangkat ini'),
+      const status = el('p', 'octo-meta', scores.length?'Peringkat perangkat ini':'Belum ada waktu yang lolos di perangkat ini.'),
         list = el('div', 'lap-list');
+      if(lastRace){
+        const run=lastRace
+        const recap=el('div','race-recap')
+        recap.append(el('strong','',clock(run.ms)+' · '+(run.qualified?'Lolos':'Latihan')),el('p','',run.clears+' penguat · '+run.hits+' benturan · Kombo ×'+run.bestCombo))
+        const splits=el('div','race-splits')
+        run.lapTimes.forEach((ms,j)=>splits.append(el('span','','Lap '+(j+1)+' · '+clock(ms))))
+        recap.append(splits)
+        if(!run.qualified)recap.append(el('p','','Ambil 12 penguat, termasuk 3 beruntun tanpa benturan, untuk masuk peringkat dan menuntaskan misi.'))
+        const replay=el('button','bs-outline-btn','Balap lagi')
+        replay.onclick=()=>{closeModal();world?.travel('race')}
+        recap.append(replay)
+        modalContent.append(recap)
+      }
       modalContent.append(status, list);
       const fill = (rows: Score[]) => {
         list.replaceChildren();
@@ -588,7 +604,7 @@ const initialDesc = seedData.profile.tagline;
           const row = el('div', 'bs-opt-row');
           row.append(
             el('span', '', i + 1 + '. ' + s.name + ' · ' + s.country),
-            el('small', '', s.species),
+            el('small', '', FISH_SPECIES.find(sp=>sp.id===s.species)?.name??s.species),
             el('strong', '', clock(s.ms))
           );
           list.append(row);
@@ -603,12 +619,15 @@ const initialDesc = seedData.profile.tagline;
       }
     }
     window.addEventListener('ocean-finish', async (ev) => {
-      const score = { ...racer, ...(ev as CustomEvent).detail };
+      const run=(ev as CustomEvent<RaceResult>).detail
+      lastRace=run
+      if(!run.qualified){await ranking();return}
+      const score={...racer,name:racer.name||'Tamu',ms:run.ms,species:run.species}
       scores.push(score);
       scores.sort((a, b) => a.ms - b.ms);
       scores = scores.slice(0, 30);
       try {
-        localStorage.setItem('laps', JSON.stringify(scores));
+        localStorage.setItem('laps.circuit3', JSON.stringify(scores));
       } catch {}
       showCue('Finis · ' + clock(score.ms));
       const send = score.name !== 'Tamu' ? request({ action: 'score', score }) : null;
@@ -688,7 +707,7 @@ const initialDesc = seedData.profile.tagline;
           menuTabContent.append(img,photo(src,i+1),btn('Hapus dari album',()=>{album.splice(i,1);renderMenuTab('photos')}))
         })
       }else if (tab === 'expedition') {
-        heading('Balap arus');
+        heading('Balap arus · 3 lap');
         const nick = el('input', 'bs-input'),
           country = el('input', 'bs-input');
         nick.placeholder = 'Nama publik (opsional)';nick.setAttribute('aria-label','Nama publik opsional');
@@ -702,13 +721,14 @@ const initialDesc = seedData.profile.tagline;
             ? 'Nama dan negara tampil di peringkat global.'
             : 'Peringkat lokal di perangkat ini.';
         menuTabContent.append(
-          el('p', 'bs-wa-note', note + ' A/D untuk membelok, W dan Shift untuk melaju. Hijau mempercepat, merah memperlambat.'),
+          el('p', 'bs-wa-note', 'Sirkuit 1,47 km · Ambil 12 penguat bertanda panah, termasuk 3 beruntun. Hindari pelampung berduri bertanda ×. Arus makin kuat setiap lap.'),
           nick,
           country
         );
+        menuTabContent.append(el('p','bs-wa-note','A/D atau geser stik untuk berpindah jalur. W untuk berenang, Shift atau petir untuk melesat. S untuk melambat. '+note))
         if (scores.length) menuTabContent.append(el('strong', '', 'Terbaik · ' + clock(scores[0].ms)));
         menuTabContent.append(
-          btn(world?.racing ? 'Hentikan putaran' : 'Mulai balap', () => {
+          btn(world?.racing ? 'Hentikan balap' : 'Mulai balap', () => {
             if (world?.racing) {
               world.stopRace();
               closeMenu();
@@ -821,7 +841,7 @@ const initialDesc = seedData.profile.tagline;
         for (const [id, name] of Object.entries({
           reef: 'Temukan gerbang karang',
           project: 'Buka proyek kapal karam',
-          race: 'Selesaikan balap',
+          race: '3 lap, 12 penguat dan kombo ×3',
           cave: 'Masuki goa',
           article: 'Baca riset di rangka paus',
           bio25: 'Temukan 25 biota',

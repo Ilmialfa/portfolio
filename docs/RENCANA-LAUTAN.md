@@ -1102,6 +1102,12 @@ _Bagian terkait · portfolioStore.ts, fishSpecies.ts, OceanWorld.ts_
 
 ## 29 · Balap arus dan papan dua gurita
 
+**Pembaruan permainan setelah koreksi tahap 1–8**
+
+Sirkuit tertutup sepanjang 488,51 m dilalui tiga kali. Ada 21 titik per lap, arus lateral yang semakin kuat, percepatan beruntun, pelampung berduri bergerak, semburan, pecahan, perlambatan dan dorongan. Minimal 12 penguat dan kombo 3 untuk mencatat peringkat. Waktu latihan tetap terlihat. Catatan sebelumnya tetap tersimpan terpisah.
+
+Chrome desktop mencatat 81,322 detik dalam uji awal. Versi ini masih terlalu mudah. Setelah perbaikan, simulasi logika pada 20, 60 dan 120 Hz tanpa membelok menghasilkan kombo 2 sehingga gagal lolos pada ketiganya. Kendali terarah lulus ketiganya. Di Chrome 390 × 844 dengan input keyboard, uji menghasilkan 25,226 + 25,145 + 25,427 = 75,798 detik, 25 penguat, 2 benturan dan kombo 7. Balap lagi kembali ke lap 1, gerbang 0. Pemeriksaan 22.000 sampel melintang terhadap tinggi dasar laut menghasilkan jarak minimal 6,02 m sebelum dekorasi. Masih perlu uji stik di ponsel fisik dan permainan kompetitif dengan banyak pemain.
+
 **Revisi atas masukan pemain**
 
 1. Jadikan lintasan sirkuit tiga lap yang benar-benar kembali ke awal. Tiap lap memperkuat arus samping, mengubah posisi rintangan dan menampilkan waktu antara. Periksa kesinambungan posisi serta arah kamera di sambungan lap.

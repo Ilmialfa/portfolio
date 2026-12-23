@@ -46,7 +46,7 @@ test('Ocean storage adapter and public fields', async (t) => {
   assert.deepEqual((await call({ action: 'load', ...lookup })).data, { profile });
   assert.equal((await call({ action: 'load', ...lookup, code: 'different secret' })).statusCode, 404);
   assert.equal((await call({ action: 'save', ...lookup, profile: { ...profile, wa: lookup.wa } })).statusCode, 400);
-  const score = { name: 'Marlin', country: 'ID', ms: 15354, species: 'manta' };
+  const score = { name: 'Marlin', country: 'ID', ms: 115354, species: 'manta' };
   assert.equal((await call({ action: 'score', score })).statusCode, 200);
   assert.deepEqual((await call({ action: 'list' })).data, { rows: [score] });
   assert.equal((await call({ action: 'score', score: { ...score, name: lookup.wa } })).statusCode, 400);

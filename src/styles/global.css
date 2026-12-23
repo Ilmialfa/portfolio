@@ -534,7 +534,11 @@ button, input, textarea, select { font-family: inherit; }
 .page-turn{display:flex;gap:14px;align-items:center;margin-top:16px}
 .world-diamond-text{max-width:min(52vw,285px);text-overflow:ellipsis;overflow:hidden}
 .world-diamond-sq{border-radius:50%}
-#timing:not(:empty){position:fixed;left:4vw;top:4vh;z-index:22;background:#062631dd;color:#fff1c7;padding:.6rem 1rem;border-radius:30px;font:600 16px monospace}
+#timing:not(:empty){position:fixed;left:max(12px,3vw);top:max(env(safe-area-inset-top),3vh);pointer-events:none;z-index:22;background:linear-gradient(110deg,#241306ed,#443118d9),var(--timber);border:1px solid #ddad65;box-shadow:0 3px 0 #422717,inset 0 0 0 3px #38250f80;color:#ffecc6;padding:.62rem .93rem;border-radius:10px;font:600 clamp(12px,1.2vw,15px)/1.55 monospace;white-space:pre-line;font-variant-numeric:tabular-nums}
+#timing::first-line{color:#fff6dc;font-size:1.15em}
+.race-recap{padding:8px 0;line-height:1.45}
+.race-splits{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 12px}
+.race-splits span{padding:4px 7px;border-radius:5px;border:1px solid currentColor;font:600 12px monospace}
 body:has(.octo-modal-backdrop:not(.hidden)) #cue-toast,body:has(#timing:not(:empty)) #cue-toast{display:none}
 @media(max-width:720px){.bs-tab-btn{min-width:44px}.octo-board-card{padding:13px 31px 13px 14px}.bs-menu-preview{height:104px}.bs-menu-grid{grid-template-rows:104px minmax(0,1fr)}}
 
