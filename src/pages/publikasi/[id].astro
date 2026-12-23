@@ -7,7 +7,7 @@ const {item:p}=Astro.props;
 ---
 <Journal title={p.title} description={p.description}><div class="note"><p class="eyebrow">{p.kind} · {p.year}</p><h1>{p.title}</h1><small>{p.venue}</small><p>{p.description}</p>
 <div class="links">{safe(p.url)&&<a class="cta" href={safe(p.url)}>Buka sumber ↗</a>}<a href="/publikasi/">Semua publikasi</a></div>
-<aside class="example"><h2>Rujukan</h2><p id="citation">{p.title}. {p.venue}, {p.year}. {safe(p.url)}</p><button id="copy" hidden>Salin rujukan</button></aside></div></Journal>
+<aside class="example"><h2>Rujukan</h2><p id="citation">{p.title}. {p.venue}, {p.year}. {safe(p.url)}</p><button id="copy" hidden>Salin rujukan</button><a class="cta" download={p.id+'.txt'} href={'data:text/plain;charset=utf-8,'+encodeURIComponent([p.title,p.venue,String(p.year),safe(p.url)].filter(Boolean).join('\n'))}>Unduh rujukan .txt</a></aside></div></Journal>
 <script>
  const button=document.getElementById('copy')!
  button.hidden=false

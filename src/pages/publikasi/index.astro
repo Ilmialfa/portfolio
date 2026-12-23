@@ -2,4 +2,18 @@
 import Journal from '../../layouts/Journal.astro';
 import {publications} from '../../data/portfolio.json';
 ---
-<Journal title="Publikasi dan buku"><p class="eyebrow">Perpustakaan Ilmi</p><h1>Publikasi dan buku</h1>{publications.map(p=><article><h3><a href={'/publikasi/'+p.id+'/'}>{p.title} ↗</a></h3><small>{p.kind} · {p.year} · {p.venue}</small><p>{p.description}</p></article>)}</Journal>
+<Journal title="Publikasi dan buku"><p class="eyebrow">Perpustakaan Ilmi</p><h1>Publikasi dan buku</h1><div hidden id="search-publications"><input type="search" placeholder="Cari topik, tahun atau penerbit" aria-label="Cari publikasi"/><output aria-live="polite"></output></div>{publications.map(p=><article><h3><a href={'/publikasi/'+p.id+'/'}>{p.title} ↗</a></h3><small>{p.kind} · {p.year} · {p.venue}</small><p>{p.description}</p></article>)}</Journal>
+<script>
+ const box=document.getElementById('search-publications')!,q=box.querySelector('input')!
+ box.hidden=false
+ const apply=()=>{
+   const term=q.value.trim().toLocaleLowerCase('id')
+   let total=0
+   document.querySelectorAll('article').forEach(a=>{
+     a.hidden=!a.textContent?.toLocaleLowerCase('id').includes(term)
+     if(!a.hidden)total++
+   })
+   box.querySelector('output')!.textContent=total?' '+total+' publikasi':' Tidak ditemukan. Coba topik lain.'
+ }
+ q.addEventListener('input',apply);apply()
+</script>
