@@ -49,10 +49,13 @@ const {item:p}=Astro.props;
      <output aria-live="polite">0 dari 3 hadir</output><button type="reset">Mulai ulang</button>
    </form>
   </aside>}
-  <div class="links"><a href="/karya/">← Semua karya</a><a href={'mailto:'+profile.email+'?subject='+encodeURIComponent('Diskusi tentang '+p.title)}>Diskusikan proyek ↗</a></div>
+  <div class="links"><a id="back-projects" href="/karya/">← Semua karya</a><a href={'mailto:'+profile.email+'?subject='+encodeURIComponent('Diskusi tentang '+p.title)}>Diskusikan proyek ↗</a></div>
  </div>
 </Journal>
 <script>
+ const query=new URL(location.href).searchParams.get('q')
+ const back=document.querySelector<HTMLAnchorElement>('#back-projects')
+ if(query&&back){back.href='/karya/?q='+encodeURIComponent(query);back.textContent='← Kembali ke hasil pencarian'}
  document.querySelectorAll<HTMLElement>('.example [hidden]:not(i)').forEach(form=>form.hidden=false)
  const shoal=document.querySelector<HTMLFormElement>('#shoal')
  shoal?.addEventListener('input',()=>{
