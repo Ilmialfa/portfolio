@@ -23,7 +23,7 @@ const order=[...projects].sort((a,b)=>Number(highlights.includes(b.id))-Number(h
   <h2 id="karya">Karya <span class="archive">({projects.length})</span></h2>
   <div class="catalogue">{order.map(item=><article class:list={{archive:!highlights.includes(item.id)}}><h3><a href={'/karya/'+item.id+'/'}>{item.title} ↗</a></h3><small>{item.year} · {item.tech.join(' · ')}</small><p>{item.summary}</p>
   <div class="links">{safe(item.liveUrl)&&<a href={safe(item.liveUrl)}>Demo ↗</a>}{safe(item.repoUrl)&&<a href={safe(item.repoUrl)}>GitHub ↗</a>}</div></article>)}</div>
-  <h2 id="pengalaman">Pengalaman</h2>
+  <h2 id="pengalaman">Pengalaman</h2><a class="noprint" href="#organisasi">Lompat ke {committees.length} kegiatan ↘</a>
   <div hidden class="role-filter"><input type="search" aria-label="Cari peran atau organisasi" placeholder="Cari peran atau organisasi"/><output aria-live="polite"></output></div>
   <div id="roles">{experiences.map((a,i)=><article class:list={{archive:i>=3}}><h3>{a.role} · {a.organization}</h3><small>{a.period} &nbsp; {a.location}</small><p>{a.description}</p>{a.highlights?.length>0&&<details class="noprint"><summary>Rincian peran</summary><ul>{a.highlights.map(h=><li>{h}</li>)}</ul></details>}</article>)}
   </div><h2 id="pendidikan">Pendidikan</h2>{education.map(a=><article><h3>{a.institution}</h3><small>{a.degree} · {a.period} · {a.score}</small><p class="archive">{a.description}</p></article>)}
@@ -41,6 +41,20 @@ const order=[...projects].sort((a,b)=>Number(highlights.includes(b.id))-Number(h
      const term=q.value.trim().toLocaleLowerCase('id')
      items.forEach(item=>item.classList.toggle('filtered',!item.textContent?.toLocaleLowerCase('id').includes(term)))
      form.querySelector('output')!.textContent=items.filter(x=>!x.classList.contains('filtered')).length+' dari '+items.length
+   }
+   const years=[...new Set(items.flatMap(item=>item.querySelector('small')?.textContent?.match(/20\d\d/g)??[]))].sort().reverse()
+   const shortcuts=document.createElement('div')
+   shortcuts.className='links noprint'
+   for(const label of ['Semua',...years]){
+     const button=document.createElement('button')
+     button.type='button';button.textContent=label
+     button.onclick=()=>{q.value=label==='Semua'?'':label;apply();q.focus()}
+     shortcuts.append(button)
+   }
+   if(years.length){
+     const hint=document.createElement('small')
+     hint.textContent='Cari tahun yang tercantum'
+     form.append(hint,shortcuts)
    }
    form.hidden=false;q.oninput=apply;apply()
  })
