@@ -11,9 +11,23 @@ const english=lang==='en';
    <nav aria-label="Portfolio"><a href="/cv/">CV</a><a href="/karya/">{english?'Projects':'Karya'}</a><a href="/publikasi/">{english?'Research':'Publikasi'}</a><a href={'mailto:'+profile.email}>{english?'Contact':'Kontak'} ↗</a>{!english&&<a href="/en/" hreflang="en">English</a>}</nav>
   </header>
   <main><slot/></main>
-  <footer><b>{profile.name}</b><a href={'mailto:'+profile.email}>{profile.email} ↗</a></footer>
+  <footer><b>{profile.name}</b><a href={'mailto:'+profile.email}>{profile.email} ↗</a>   <button hidden id="copy-contact" type="button" data-address={profile.email} data-lang={lang}>{english?'Copy email':'Salin email'}</button></footer>
  </div>
 </BaseLayout>
+<script>
+ const copy=document.querySelector<HTMLButtonElement>('#copy-contact')!
+ const en=copy.dataset.lang==='en'
+ copy.hidden=false
+ copy.addEventListener('click',async()=>{
+   const address=copy.dataset.address!
+   try{await navigator.clipboard.writeText(address);copy.textContent=en?'Email copied':'Email disalin'}
+   catch{
+     const field=document.createElement('input');field.readOnly=true
+     field.setAttribute('aria-label',en?'Email to copy':'Email untuk disalin')
+     field.value=address;copy.replaceWith(field);field.focus();field.select()
+   }
+ })
+</script>
 <script>
  const system=window.matchMedia('(prefers-color-scheme:dark)')
  function updateTheme(){

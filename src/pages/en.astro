@@ -15,4 +15,7 @@ const notes:Record<string,string>={
  <h2>Selected projects</h2>
  <p>Project details and publications are in Indonesian.</p>
  {projects.filter(p=>notes[p.id]).map(p=><article><h3><a href={'/karya/'+p.id+'/'}>{p.title} ↗</a></h3><p>{notes[p.id]}</p><small>{p.tech.join(' · ')}</small></article>)}
+ <h2>Discuss a project</h2>
+ <p>For a project walkthrough, include the project name and the questions you would like to explore.</p>
+ <a href={'mailto:'+profile.email+'?subject=Project%20walkthrough'}>{profile.email} ↗</a>
 </Journal>
