@@ -189,7 +189,8 @@ export function loadAllVisitorProfiles(): Record<string, VisitorFishSave> {
 export function loadVisitorProfile(whatsapp?: string): VisitorFishSave | null {
   if (typeof window === 'undefined') return null;
   const all = loadAllVisitorProfiles();
-  const key = whatsapp ? normalizeWhatsapp(whatsapp) : window.localStorage.getItem(ACTIVE_VISITOR_KEY) || '';
+  let key=''
+  try {key = whatsapp ? normalizeWhatsapp(whatsapp) : window.localStorage.getItem(ACTIVE_VISITOR_KEY) || ''}catch{return null}
   if (!key) return null;
   return all[key] || null;
 }
@@ -210,8 +211,10 @@ export function saveVisitorProfile(save: VisitorFishSave): VisitorFishSave | nul
     updatedAt: new Date().toISOString(),
   };
   all[key] = normalized;
-  window.localStorage.setItem(VISITOR_PROFILES_KEY, JSON.stringify(all));
-  window.localStorage.setItem(ACTIVE_VISITOR_KEY, key);
+  try{
+    window.localStorage.setItem(VISITOR_PROFILES_KEY, JSON.stringify(all));
+    window.localStorage.setItem(ACTIVE_VISITOR_KEY, key);
+  }catch{return null}
   return normalized;
 }
 
@@ -266,7 +269,7 @@ export const OCEAN_ZONES: OceanZone[] = [
   },
   {
     id: 'achievements',
-    label: 'Ceruk Kristal Prestasi',
+    label: 'Astrolab Prestasi',
     shortLabel: 'Prestasi',
     subtitle: '16 penghargaan daerah hingga nasional',
     x: 58,

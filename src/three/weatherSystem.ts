@@ -859,6 +859,7 @@ export class WeatherSystem {
 
     // Soft volumetric clouds drift with wind speed & blend cleanly with horizon/storm sky dome luminance!
     const cloudFill = Math.max(0, Math.min(1.0, (this.state.cloudCover - 0.08) * 1.18));
+    this.cloudGroup.position.set(camPos.x,0,camPos.z)
     this.cloudGroup.visible = !camUnderwater && !inCave && cloudFill > 0.04;
     // Top puff matches brightened atmospheric cloud tint; underside blends smoothly with mid/horizon sky (no harsh charcoal!)
     this.tmpColor.copy(this.state.cloudColor).lerp(this.state.skyHorizon, 0.32 + this.state.stormAmt * 0.25);

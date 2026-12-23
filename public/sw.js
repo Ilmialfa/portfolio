@@ -1,5 +1,5 @@
-const CACHE_NAME = 'ilmialfaridzi-portfolio-v9';
-const PRECACHE_URLS = ['/', '/admin/', '/manifest.webmanifest', '/favicon.svg', '/icon-512.png', '/og-image.png', '/sw-register.js'];
+const CACHE_NAME = 'ilmialfaridzi-portfolio-v14';
+const PRECACHE_URLS = ['/', '/cv/', '/en/', '/karya/', '/publikasi/', '/admin/', '/teak.svg', '/manifest.webmanifest', '/favicon.svg', '/icon-512.png', '/og-image.png', '/sw-register.js'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -15,7 +15,7 @@ self.addEventListener('activate', (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+        Promise.all(keys.filter((k) => k.startsWith('ilmialfaridzi-portfolio-') && k !== CACHE_NAME).map((k) => caches.delete(k)))
       )
       .then(() => self.clients.claim())
   );
@@ -27,7 +27,7 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/__admin-save')) return;
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/__admin-save')) return;
 
   // Hashed static bundles: cache-first for instant repeat loads
   if (url.pathname.startsWith('/_astro/')) {
@@ -57,6 +57,11 @@ self.addEventListener('fetch', (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(request).then((cached) => cached || caches.match('/')))
+      .catch(() => caches.open(CACHE_NAME).then(async cache => {
+        const hit = await cache.match(request, { ignoreSearch: request.mode === 'navigate' });
+        if (hit) return hit;
+        if (request.mode !== 'navigate') return Response.error();
+        return (await cache.match('/cv/')) || Response.error();
+      }))
   );
 });

@@ -37,8 +37,16 @@ export function createMaelstrom(textures: ProceduralTexturePack): MaelstromContr
   underWall.renderOrder = 2;
   root.add(underWall);
 
+  const chips=new THREE.InstancedMesh(new THREE.BoxGeometry(.28,.15,2.25),new THREE.MeshStandardMaterial({color:'#985a35'}),900)
+  const piece=new THREE.Object3D()
+  for(let i=0;i<chips.count;i++){
+    const angle=i*2.39996,r=VORTEX_START_RADIUS+Math.sin(i)*12+3
+    piece.position.set(Math.sin(angle)*r,Math.sin(i*.318)*5-2,Math.cos(angle)*r)
+    piece.rotation.set(i*.3,angle+1.55,i*.6);piece.updateMatrix();chips.setMatrixAt(i,piece.matrix)
+  }
+  chips.computeBoundingSphere();root.add(chips)
   // Swirling storm spray mist particles ringing the horizon
-  const count = 260;
+  const count = 1600;
   const pos = new Float32Array(count * 3);
   const angles = new Float32Array(count);
   const radii = new Float32Array(count);
@@ -75,12 +83,14 @@ export function createMaelstrom(textures: ProceduralTexturePack): MaelstromContr
     },
     update(time: number, dt: number) {
       wallMat.uniforms.uTime.value = time;
-      outerWall.rotation.y += dt * 0.14;
-      underWall.rotation.y += dt * 0.18;
-      mist.rotation.y += dt * 0.12;
+      chips.rotation.y-=dt*.021
+      chips.position.y=Math.sin(time*2)*1.2
+      outerWall.rotation.y += dt * 0.014;
+      underWall.rotation.y += dt * 0.018;
+      mist.rotation.y -= dt * 0.03;
     },
     dispose() {
-      outerWall.geometry.dispose();
+      chips.dispose();chips.geometry.dispose();chips.material.dispose();outerWall.geometry.dispose();
       underWall.geometry.dispose();
       wallMat.dispose();
       geo.dispose();

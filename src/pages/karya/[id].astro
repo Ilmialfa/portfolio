@@ -1,0 +1,71 @@
+---
+import Journal from '../../layouts/Journal.astro';
+import { sanitizeUrl as safe } from '../../lib/portfolioStore';
+import { projects, profile } from '../../data/portfolio.json';
+export function getStaticPaths() {
+  return projects.map(item => ({ params: { id: item.id }, props: { item } }))
+}
+const {item:p}=Astro.props;
+---
+<Journal title={p.title} description={p.summary}>
+ <div class="note">
+  <p class="eyebrow">{p.category} &nbsp; / &nbsp; {p.year}</p>
+  <h1>{p.title}</h1>
+  <p>{p.summary}</p><small>{p.tech.join(' · ')}</small>
+  <div class="links">
+    {safe(p.liveUrl)&&<a class="cta" href={safe(p.liveUrl)}>Buka demo ↗</a>}
+    {safe(p.repoUrl)&&<a href={safe(p.repoUrl)}>Kode di GitHub ↗</a>}
+  </div>
+  <h2>Tentang proyek</h2><p>{p.description}</p>
+  {p.id==='gurindam'&&<aside class="example">
+   <h2>Kosakata dari Siak</h2>
+   <p>Gurindam membawa kosakata Melayu ke dalam cara program menyatakan sebab dan akibat. Perhatikan tiga istilah ini saat mencoba playground.</p>
+   <strong>campak &nbsp; · &nbsp; mengapo &nbsp; · &nbsp; kenapo</strong>
+   <p>Bahasa ini juga menyediakan dukungan editor melalui LSP serta perangkat untuk aplikasi dengan HTTP dan SQLite.</p>
+   <details hidden><summary>Jelajahi sebab dan akibat</summary>
+    <p>Contoh konsep dengan kawanan ikan. Untuk menjalankan sintaks asli gunakan playground Gurindam.</p>
+    <form id="shoal">
+      <label>Jumlah ikan di terumbu <input type="range" value="3" min="1" max="8"/></label>
+      <div aria-hidden="true" class="shoal">{Array.from({length:8},(_,i)=><i hidden={i>2}></i>)}</div>
+      <output aria-live="polite">3 ikan · kawanan tetap di terumbu</output>
+    </form>
+   </details>
+  </aside>}
+  {p.id==='nailartbyaraa'&&<aside class="example">
+   <h2>Dua sisi reservasi</h2>
+   <p>Pelanggan melihat katalog dan memesan layanan. Pengelola bekerja dari panel admin. Kedua sisi aplikasi bertemu pada alur reservasi.</p>
+   <small>Laravel &nbsp; / &nbsp; React dan TypeScript &nbsp; / &nbsp; Penerbitan ke cPanel</small>
+   <details hidden><summary>Coba alur reservasi</summary>
+    <p>Contoh lokal. Pilihan ini tidak membuat pemesanan.</p>
+    <form id="studio"><label>Desain contoh <select><option>Karang</option><option>Mutiara</option></select></label>
+    <label>Jam contoh <select><option>10.00</option><option>14.00</option></select></label>
+    <output aria-live="polite">Ringkasan untuk pengelola · Karang pukul 10.00</output></form>
+   </details>
+  </aside>}
+  {p.id==='pkkmb-oneqr'&&<aside class="example">
+   <h2>Simulasi presensi lokal</h2><p>Tandai tiga peserta contoh untuk melihat jumlah hadir. Simulasi berjalan di peramban dan tidak terhubung ke data acara.</p>
+   <form id="attendance" hidden>
+     {['Ayu','Bima','Citra'].map(n=><label><input style="width:auto;margin:5px" type="checkbox"/>{n}</label>)}
+     <output aria-live="polite">0 dari 3 hadir</output><button type="reset">Mulai ulang</button>
+   </form>
+  </aside>}
+  <div class="links"><a href="/karya/">← Semua karya</a><a href={'mailto:'+profile.email+'?subject='+encodeURIComponent('Diskusi tentang '+p.title)}>Diskusikan proyek ↗</a></div>
+ </div>
+</Journal>
+<script>
+ document.querySelectorAll<HTMLElement>('.example [hidden]:not(i)').forEach(form=>form.hidden=false)
+ const shoal=document.querySelector<HTMLFormElement>('#shoal')
+ shoal?.addEventListener('input',()=>{
+   const n=Number(shoal.querySelector('input')!.value)
+   shoal.querySelectorAll('i').forEach((f,i)=>f.hidden=i>=n)
+   shoal.querySelector('output')!.textContent=n+' ikan · '+(n>4?'sebagian mencari ruang baru':'kawanan tetap di terumbu')
+ })
+ const studio=document.querySelector<HTMLFormElement>('#studio')
+ studio?.addEventListener('change',()=>{
+   const [design,time]=studio.querySelectorAll('select')
+   studio.querySelector('output')!.textContent='Ringkasan untuk pengelola · '+design.value+' pukul '+time.value
+ })
+ const attendance=document.querySelector('#attendance')
+ attendance?.addEventListener('reset',()=>attendance.querySelector('output')!.textContent='0 dari 3 hadir')
+ attendance?.addEventListener('change',()=>{attendance.querySelector('output')!.textContent=attendance.querySelectorAll(':checked').length+' dari 3 hadir'})
+</script>

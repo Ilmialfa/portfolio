@@ -1,18 +1,34 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import seedData from '../data/portfolio.json';
+import '../styles/cabin.css';
 
 const initialTitle = `${seedData.profile.name} — Portofolio Lautan 3D Interaktif`;
 const initialDesc = seedData.profile.tagline;
 ---
 
 <BaseLayout title={initialTitle} description={initialDesc}>
-  <!-- Blueprint Grid + Glowing Circular Portal Preloader -->
+  <output id="timing"></output>
+  <div id="ocean-recovery" hidden role="alert"><strong>Tampilan laut terhenti.</strong><a href="/cv/">Baca CV</a><a href="/">Muat ulang</a></div>
+  <nav id="dive-tour" aria-label="Tur pilihan" hidden>
+    <button id="tour-prev" type="button" aria-label="Titik sebelumnya">←</button>
+    <output id="tour-step"></output>
+    <button id="tour-next" type="button">Lanjut →</button>
+    <button id="tour-stop" type="button" aria-label="Akhiri tur">×</button>
+  </nav>
   <div id="preloader" role="status" aria-live="polite">
+    <div class="harbour-sign">
+    <div class="sign-timber" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     <div class="preloader-head">
-      <div class="preloader-name" id="preloader-name">{seedData.profile.name}</div>
+      <span class="folio">PEKANBARU &nbsp; ✦ &nbsp; RIAU</span>
+      <h1 class="preloader-name" id="preloader-name">{seedData.profile.name}</h1><span class="occupation">Full-Stack Developer &nbsp; · &nbsp; COO KaryaKita</span>
     </div>
 
+    <noscript>
+      <nav class="landing-links" aria-label="Baca portofolio">
+        <a href="/cv/">CV</a><a href="/karya/">Karya</a><a href="/publikasi/">Publikasi</a>
+      </nav>
+    </noscript>
     <div class="portal-window">
       <svg class="portal-ring-svg" viewBox="0 0 240 240" aria-hidden="true">
         <defs>
@@ -32,13 +48,14 @@ const initialDesc = seedData.profile.tagline;
       </div>
 
       <button id="btn-start" class="portal-click-btn" disabled>
-        <span>CLICK TO START</span>
+        <span>Mulai menyelam &nbsp; ↵</span>
       </button>
     </div>
 
+    </div>
     <div class="preloader-foot">
-      <button id="btn-preloader-audio" class="bs-ghost-btn" type="button" aria-label="Toggle suara">Suara: On</button>
-      <button id="btn-preloader-cv" class="bs-ghost-btn" type="button">Lihat CV 2D</button>
+      <button id="btn-preloader-audio" class="bs-ghost-btn" type="button" aria-label="Alihkan suara">Suara: On</button>
+      <a href="/cv/" id="btn-preloader-cv" class="bs-ghost-btn">Karya &amp; CV ↗</a>
     </div>
   </div>
 
@@ -76,7 +93,7 @@ const initialDesc = seedData.profile.tagline;
   <div id="cue-toast" role="status" aria-live="polite"></div>
 
   <!-- Minimal Skip Chip during auto-start cat intro -->
-  <button id="btn-intro-skip" class="bs-skip-btn hidden" type="button">Skip &rarr;</button>
+  <button id="btn-intro-skip" class="bs-skip-btn hidden" type="button">Lewati &rarr;</button>
 
   <!-- Touch Controls (ONLY displayed on touch/coarse-pointer devices during explore!) -->
   <div id="touch-controls" class="hidden">
@@ -84,9 +101,9 @@ const initialDesc = seedData.profile.tagline;
       <div class="joystick-knob" id="joystick-knob"></div>
     </div>
     <div class="touch-vert">
-      <button class="bs-touch-btn" id="touch-up" type="button">▲</button>
-      <button class="bs-touch-btn" id="touch-down" type="button">▼</button>
-      <button class="bs-touch-btn accent" id="touch-dash" type="button">⚡</button>
+      <button class="bs-touch-btn" id="touch-up" aria-label="Naik ke permukaan" type="button">▲</button>
+      <button class="bs-touch-btn" id="touch-down" aria-label="Menyelam" type="button">▼</button>
+      <button class="bs-touch-btn accent" id="touch-dash" aria-label="Percepat renang" type="button">⚡</button>
     </div>
   </div>
 
@@ -98,6 +115,11 @@ const initialDesc = seedData.profile.tagline;
           <button class="bs-tab-btn active" data-tab="options" title="Options / Pengaturan" aria-label="Pengaturan">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           </button>
+          <button class="bs-tab-btn" data-tab="expedition" title="Ekspedisi & balap">Balap</button>
+          <button class="bs-tab-btn" data-tab="journey" title="Tur pilihan Ilmi">Tur</button>
+          <button class="bs-tab-btn" data-tab="photos" title="Kamera dan album sesi">Foto</button>
+          <button class="bs-tab-btn" data-tab="style" title="Kustomisasi ikan">Rona</button>
+          <button class="bs-tab-btn" data-tab="missions" title="Misi & koleksi">Misi</button>
           <button class="bs-tab-btn" data-tab="zones" title="Navigasi Zona" aria-label="Navigasi Zona">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5 12 3l9 7.5V21H3z"/><path d="M9 21v-6h6v6"/></svg>
           </button>
@@ -128,7 +150,7 @@ const initialDesc = seedData.profile.tagline;
             <span id="preview-coin-label">0 Koin &bull; 0 XP</span>
           </div>
         </div>
-        <div class="bs-menu-body" id="menu-tab-content"></div>
+        <div class="bs-menu-body" id="menu-tab-content" role="tabpanel"></div>
       </div>
     </div>
   </div>
@@ -136,6 +158,8 @@ const initialDesc = seedData.profile.tagline;
   <!-- Large Interactive Overhead World Map Modal (real seabed heightmap + clickable diamond waypoints with dark tooltips!) -->
   <div id="map-modal" class="bs-backdrop hidden" role="dialog" aria-modal="true" aria-label="Peta Dunia Lautan">
     <div class="bs-map-shell">
+      <output id="map-depth"></output>
+      <button id="map-range" class="bs-outline-btn" type="button">Samudra</button>
       <button id="map-close" class="bs-square-btn close-btn map-close-pos" type="button" aria-label="Tutup Peta">&times;</button>
       <div class="bs-map-canvas-wrap">
         <canvas id="world-map-canvas" width="900" height="900"></canvas>
@@ -185,6 +209,8 @@ const initialDesc = seedData.profile.tagline;
     import { CAVE_CENTER, seabedHeight, VORTEX_CAPTURE_RADIUS, VORTEX_START_RADIUS } from '../three/noise';
     import { WEATHER_PRESETS } from '../three/weatherSystem';
     import { MARINE_CATALOG, MARINE_CATEGORIES } from '../three/biosphere/catalog';
+    import {clock} from '../three/current'
+    import type {Livery} from '../three/models/fishSpecies'
     import { OceanWorld } from '../three/OceanWorld';
 
     function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {
@@ -208,17 +234,32 @@ const initialDesc = seedData.profile.tagline;
       return a;
     }
 
+    import published from '../data/portfolio.json'
     let portfolio: PortfolioData = loadPortfolioData();
     let world: OceanWorld | null = null;
     let lastHud: WorldHudState | null = null;
     let cueTimer: number | null = null;
     let activeMenuTab = 'options';
+    const themeNames=['Perangkat','Kayu madu','Kayu malam'] as const
+    const systemNight=matchMedia('(prefers-color-scheme: dark)')
+    let cabin=1
+    try{const saved=localStorage.getItem('cabin.theme');if(saved&&/^[012]$/.test(saved))cabin=Number(saved)}catch{}
+    function setCabin(){
+      document.documentElement.dataset.cabin=cabin===2||(cabin===0&&systemNight.matches)?'night':'day'
+    }
+    systemNight.addEventListener('change',setCabin)
+    setCabin()
+    const labels:Record<string,string>={photos:'Foto',journey:'Tur',options:'Setelan',expedition:'Balap',style:'Rona',missions:'Misi',zones:'Zona',controls:'Kendali',evolution:'Evolusi',biota:'Biota',cv:'CV',about:'Ilmi'}
+    document.querySelectorAll<HTMLButtonElement>('.bs-tab-btn').forEach(b=>{
+      const label=labels[b.dataset.tab||'']
+      if(label){b.textContent=label;b.setAttribute('role','tab');b.setAttribute('aria-controls','menu-tab-content')}
+    })
     let mapTerrainDrawn = false;
     let skipAutoLoadAfterReset = false;
     let previewedMapPinBtn: HTMLButtonElement | null = null;
     const RING_C = 2 * Math.PI * 110;
     const qualities: ('high' | 'medium' | 'low')[] = ['high', 'medium', 'low'];
-    const qualityLabels = { high: 'High', medium: 'Medium', low: 'Low' };
+    const qualityLabels = { high: 'Tinggi', medium: 'Sedang', low: 'Ringan' };
     const moodOptions: { id: MusicMood; label: string }[] = [
       { id: 'auto', label: 'Otomatis' },
       { id: 'lagoon', label: 'Laguna' },
@@ -303,6 +344,12 @@ const initialDesc = seedData.profile.tagline;
 
     const isTouchDevice = window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 
+    let focusedDialog:HTMLElement|null=null
+    let previousControl:HTMLElement|null=null
+    const recovery=document.getElementById('ocean-recovery')!
+    const containerEl=document.getElementById('canvas-container')!
+    containerEl.addEventListener('webglcontextlost',()=>recovery.hidden=false,true)
+    containerEl.addEventListener('webglcontextrestored',()=>recovery.hidden=true,true)
     function syncInputBlock() {
       const blocked =
         !menuModal.classList.contains('hidden') ||
@@ -310,10 +357,26 @@ const initialDesc = seedData.profile.tagline;
         !monumentModal.classList.contains('hidden') ||
         !cvDrawer.classList.contains('hidden');
       world?.setInputBlocked(blocked);
+      const target=[cvDrawer,monumentModal,mapModal,menuModal].find(d=>!d.classList.contains('hidden'))||null
+      if(target!==focusedDialog){
+        if(target){
+          if(!focusedDialog)previousControl=document.activeElement as HTMLElement
+          target.querySelector<HTMLElement>('.close-btn,button')?.focus({preventScroll:true})
+        }else{
+          if(previousControl?.isConnected&&previousControl.getClientRects().length)previousControl.focus({preventScroll:true})
+          else if(tourIndex>=0){
+            tour.hidden=false
+            document.getElementById('tour-next')?.focus({preventScroll:true})
+          }
+        }
+        focusedDialog=target
+      }
+      tour.hidden=blocked||tourIndex<0
+
     }
 
     function showCue(message: string, accent = '#38bdf8') {
-      cueToast.textContent = message;
+      cueToast.textContent = message.split(/\s+/).slice(0,6).join(' ');
       cueToast.style.borderColor = accent;
       cueToast.classList.add('visible');
       if (cueTimer) window.clearTimeout(cueTimer);
@@ -321,7 +384,7 @@ const initialDesc = seedData.profile.tagline;
     }
 
     // ── Procedural Overhead World Map matching REAL seabedHeight() 1:1! ──
-    const MAP_RANGE = 258;
+    let MAP_RANGE = 205;
     function worldToMapPct(wx: number, wz: number): [number, number] {
       const px = ((wx + MAP_RANGE) / (MAP_RANGE * 2)) * 100;
       const py = ((wz + MAP_RANGE) / (MAP_RANGE * 2)) * 100;
@@ -334,10 +397,11 @@ const initialDesc = seedData.profile.tagline;
       const ctx = mapCanvas.getContext('2d')!;
       const S = mapCanvas.width;
       const off = document.createElement('canvas');
-      off.width = 450;
-      off.height = 450;
+      off.width=off.height=246;
       const octx = off.getContext('2d')!;
       const W = off.width;
+      const relief=new Float32Array((W+1)*(W+1))
+      for(let j=0;j<=W;j++)for(let i=0;i<=W;i++)relief[j*(W+1)+i]=seabedHeight((i/W-.5)*MAP_RANGE*2,(j/W-.5)*MAP_RANGE*2)
       const img = octx.createImageData(W, W);
       const d = img.data;
       for (let py = 0; py < W; py++) {
@@ -345,9 +409,8 @@ const initialDesc = seedData.profile.tagline;
         for (let px = 0; px < W; px++) {
           const wx = (px / W - 0.5) * MAP_RANGE * 2;
           const dist = Math.hypot(wx, wz);
-          const h = seabedHeight(wx, wz);
-          const hR = seabedHeight(wx + 2.5, wz);
-          const hD = seabedHeight(wx, wz + 2.5);
+          const offset=py*(W+1)+px
+          const h=relief[offset],hR=relief[offset+1],hD=relief[offset+W+1]
           const shade = Math.max(-0.18, Math.min(0.22, (h - hR + h - hD) * 0.04));
           const caveD = Math.hypot(wx - CAVE_CENTER.x, wz - CAVE_CENTER.z);
           let r = 10, g = 48, b = 88;
@@ -401,13 +464,21 @@ const initialDesc = seedData.profile.tagline;
       // Populate clickable diamond waypoints with crisp dark uppercase tooltips!
       mapWaypointsLayer.replaceChildren();
       previewedMapPinBtn = null;
-      OCEAN_ZONES.forEach((z) => {
+      const distant=MAP_RANGE>500
+      rangeButton.textContent=distant?"Laguna":"Samudra"
+      const pins=distant?[OCEAN_ZONES[0],...[
+        {id:'pelagic',x:-315,z:30,label:'Paus biru'},
+        {id:'cave',x:182,z:-108,label:'Goa'},
+        {id:'trench',x:0,z:-650,label:'Rangka paus'},
+        {id:'storm',x:0,z:-1010,label:'Pusaran'}
+      ].map(v=>({...v,color:'#92eadc'}))]:OCEAN_ZONES
+      pins.forEach((z) => {
         const [lx, ly] = worldToMapPct(z.x, z.z);
         const btn = el('button', 'map-diamond-pin');
         btn.type = 'button';
         btn.style.left = `${lx}%`;
         btn.style.top = `${ly}%`;
-        btn.setAttribute('aria-label', `Berenang ke ${z.label}`);
+        btn.setAttribute('aria-label',(distant?'Langsung ke ':'Berenang ke ')+z.label);
         const diamond = el('span', 'map-diamond-shape');
         diamond.style.borderColor = z.color;
         const tip = el('span', 'map-diamond-tooltip', z.label.toUpperCase());
@@ -416,7 +487,7 @@ const initialDesc = seedData.profile.tagline;
         else if (lx < 22) tip.classList.add('edge-left');
         btn.append(diamond, tip);
         btn.addEventListener('click', (e) => {
-          if (isTouchDevice && previewedMapPinBtn !== btn) {
+          if (isTouchDevice && e.detail!==0 && previewedMapPinBtn !== btn) {
             e.preventDefault();
             previewedMapPinBtn?.classList.remove('is-previewed');
             previewedMapPinBtn = btn;
@@ -426,7 +497,8 @@ const initialDesc = seedData.profile.tagline;
           previewedMapPinBtn?.classList.remove('is-previewed');
           previewedMapPinBtn = null;
           closeMap();
-          world?.swimToZone(z.id);
+          if(distant)world?.travel(z.id==='pier'?'reef':z.id)
+          else world?.swimToZone(z.id as typeof OCEAN_ZONES[number]['id']);
         });
         mapWaypointsLayer.append(btn);
       });
@@ -435,12 +507,20 @@ const initialDesc = seedData.profile.tagline;
     function updateMapPlayerPin() {
       if (!lastHud || mapModal.classList.contains('hidden')) return;
       const [lx, ly] = worldToMapPct(lastHud.playerX, lastHud.playerZ);
+      document.getElementById('map-depth')!.textContent='Kedalaman '+Math.round(Math.max(0,lastHud.depth))+' m'
       mapPlayerPin.style.left = `${lx}%`;
       mapPlayerPin.style.top = `${ly}%`;
       mapPlayerPin.style.transform = `translate(-50%, -50%) rotate(${lastHud.headingDeg}deg)`;
     }
 
+    const rangeButton=document.getElementById('map-range')!
+    rangeButton.onclick=()=>{
+      MAP_RANGE=MAP_RANGE>500?205:1120
+      mapTerrainDrawn=false;renderOverheadMapTerrain();updateMapPlayerPin()
+    }
     function openMap() {
+      const range=lastHud&&Math.max(Math.abs(lastHud.playerX),Math.abs(lastHud.playerZ))>190?1120:205
+      if(MAP_RANGE!==range){mapTerrainDrawn=false;MAP_RANGE=range}
       closeMenu();
       renderOverheadMapTerrain();
       mapModal.classList.remove('hidden');
@@ -467,16 +547,283 @@ const initialDesc = seedData.profile.tagline;
     }
 
     // ── Bruno Simon-style Menu Modal Tabs ──
+    type Score = { name: string; country: string; ms: number; species: string };
+    let scores: Score[] = [],
+      racer = { name: '', country: 'ID' };
+    try {
+      scores = JSON.parse(localStorage.getItem('laps') || '[]');
+    } catch {}
+    async function request(body: unknown) {
+      if (import.meta.env.PUBLIC_OCEAN_SYNC !== '1') return null;
+      try {
+        const res = await fetch('/api/ocean', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        return res.ok ? await res.json() : null;
+      } catch {
+        return null;
+      }
+    }
+    async function ranking() {
+      closeMenu();
+      modalContent.replaceChildren(el('div', 'octo-kicker', 'BALAP ARUS'), el('h3', 'octo-title', 'Catatan waktu'));
+      const status = el('p', 'octo-meta', 'Peringkat perangkat ini'),
+        list = el('div', 'lap-list');
+      modalContent.append(status, list);
+      const fill = (rows: Score[]) => {
+        list.replaceChildren();
+        if (!rows.length) list.append(el('p', 'octo-body', 'Belum ada putaran.'));
+        rows.slice(0, 10).forEach((s, i) => {
+          const row = el('div', 'bs-opt-row');
+          row.append(
+            el('span', '', i + 1 + '. ' + s.name + ' · ' + s.country),
+            el('small', '', s.species),
+            el('strong', '', clock(s.ms))
+          );
+          list.append(row);
+        });
+      };
+      fill(scores);
+      present(true);
+      const online = await request({ action: 'list' });
+      if (online?.rows) {
+        status.textContent = 'Peringkat global';
+        fill(online.rows);
+      }
+    }
+    window.addEventListener('ocean-finish', async (ev) => {
+      const score = { ...racer, ...(ev as CustomEvent).detail };
+      scores.push(score);
+      scores.sort((a, b) => a.ms - b.ms);
+      scores = scores.slice(0, 30);
+      try {
+        localStorage.setItem('laps', JSON.stringify(scores));
+      } catch {}
+      showCue('Finis · ' + clock(score.ms));
+      const send = score.name !== 'Tamu' ? request({ action: 'score', score }) : null;
+      await ranking();
+      if ((await send)?.ok && !monumentModal.classList.contains('hidden')) void ranking();
+    });
+    const album:string[]=[]
+    let currentPhoto=''
+    const tour=document.getElementById('dive-tour')!
+    let tourIndex=-1
+    const highlights=['gurindam','nailartbyaraa','pkkmb-oneqr']
+    const stops=['Gerbang karang','Gurindam','Nail Art','OneQR','Paus','Kenali Ilmi']
+    function endTour(){tourIndex=-1;tour.hidden=true}
+    function showStop(index:number){
+      if(index>=stops.length||index<0){endTour();return}
+      tourIndex=index
+      closeMenu()
+      const next=document.getElementById('tour-next')!
+      next.textContent=index===stops.length-1?'Selesai':'Lanjut →'
+      ;(document.getElementById('tour-prev') as HTMLButtonElement).disabled=index===0
+      document.getElementById('tour-step')!.textContent=(index+1)+' / '+stops.length+' · '+stops[index]
+      if(index===0||index===4)world?.travel(index===0?'reef':'pelagic')
+      else if(index===5)openMonumentModal({kind:'profile',data:portfolio.profile})
+      else{
+        const project=portfolio.projects.find(p=>p.id===highlights[index-1])
+        if(project)openMonumentModal({kind:'project',data:project})
+        else showCue('Lihat katalog untuk daftar terbaru')
+      }
+    }
+    document.getElementById('tour-next')!.onclick=()=>showStop(tourIndex+1)
+    document.getElementById('tour-prev')!.onclick=()=>showStop(tourIndex-1)
+    document.getElementById('tour-stop')!.onclick=endTour
     function renderMenuTab(tab: string) {
+      if(activeMenuTab!==tab)menuTabContent.scrollTop=0
       activeMenuTab = tab;
       document.querySelectorAll<HTMLButtonElement>('.bs-tab-btn').forEach((b) => {
         b.classList.toggle('active', b.dataset.tab === tab);
+        b.setAttribute('aria-selected',String(b.dataset.tab===tab))
+        if(b.dataset.tab===tab)b.scrollIntoView({block:'nearest',inline:'nearest'})
       });
       menuTabContent.replaceChildren();
       const prog = world?.getProgressSave();
 
-      if (tab === 'options') {
-        menuTabContent.append(el('h3', 'bs-menu-title', 'OPTIONS'));
+      const btn = (label: string, click: () => void) => {
+        const b = el('button', 'bs-outline-btn', label);
+        b.onclick = click;
+        return b;
+      };
+      const heading = (label: string) => menuTabContent.append(el('h3', 'bs-menu-title', label));
+      if(tab==='journey'){
+        heading('Tur pilihan Ilmi')
+        menuTabContent.append(el('p','bs-wa-note','Ikuti enam titik dari terumbu ke karya Ilmi. Tutup papan untuk melanjutkan atau berhenti kapan saja.'))
+        if(world?.racing)menuTabContent.append(el('p','bs-wa-note','Selesaikan atau hentikan balap lebih dulu.'))
+        else{
+          if(tourIndex>=0)menuTabContent.append(btn('Akhiri tur',()=>{endTour();closeMenu()}))
+          stops.forEach((name,i)=>menuTabContent.append(btn((i+1)+' · '+name,()=>showStop(i))))
+        }
+        for(const [name,url] of [['CV lengkap','/cv/'],['Katalog karya','/karya/'],['Perpustakaan','/publikasi/'],['English overview','/en/']]){
+          const a=el('a','bs-outline-btn',name+' ↗');a.href=url;a.target='_blank';a.rel='noopener';menuTabContent.append(a)
+        }
+      }else if(tab==='photos'){
+        heading('Kamera laut')
+        const photo=(src:string,n:number)=>{
+          const link=el('a','bs-outline-btn','Unduh JPEG')
+          link.href=src;link.download='laut-ilmi-'+n+'.jpg'
+          return link
+        }
+        menuTabContent.append(el('p','bs-wa-note','Gambar diambil saat menu dibuka. Enam foto terbaru tersimpan di tab ini sampai dimuat ulang. Unduh untuk menyimpan permanen.'))
+        if(currentPhoto)menuTabContent.append(photo(currentPhoto,0),btn('Tambahkan ke album',()=>{
+          if(album.includes(currentPhoto))return
+          album.unshift(currentPhoto);album.splice(6);renderMenuTab('photos')
+        }))
+        else menuTabContent.append(el('p','bs-wa-note','Foto belum siap. Tutup lalu buka menu kembali.'))
+        heading('Album sesi · '+album.length+' / 6')
+        album.forEach((src,i)=>{
+          const img=el('img','album-image');img.src=src;img.alt='Foto penyelaman '+(i+1)
+          menuTabContent.append(img,photo(src,i+1),btn('Hapus dari album',()=>{album.splice(i,1);renderMenuTab('photos')}))
+        })
+      }else if (tab === 'expedition') {
+        heading('Balap arus');
+        const nick = el('input', 'bs-input'),
+          country = el('input', 'bs-input');
+        nick.placeholder = 'Nama publik (opsional)';nick.setAttribute('aria-label','Nama publik opsional');
+        nick.maxLength = 24;
+        nick.value = racer.name;
+        country.value = racer.country;
+        country.maxLength = 2;
+        country.setAttribute('aria-label', 'Kode negara');
+        const note =
+          import.meta.env.PUBLIC_OCEAN_SYNC === '1'
+            ? 'Nama dan negara tampil di peringkat global.'
+            : 'Peringkat lokal di perangkat ini.';
+        menuTabContent.append(
+          el('p', 'bs-wa-note', note + ' A/D untuk membelok, W dan Shift untuk melaju. Hijau mempercepat, merah memperlambat.'),
+          nick,
+          country
+        );
+        if (scores.length) menuTabContent.append(el('strong', '', 'Terbaik · ' + clock(scores[0].ms)));
+        menuTabContent.append(
+          btn(world?.racing ? 'Hentikan putaran' : 'Mulai balap', () => {
+            if (world?.racing) {
+              world.stopRace();
+              closeMenu();
+              return;
+            }
+            if (!/^[A-Za-z]{2}$/.test(country.value) || !/^([\p{L} .'-]{1,24})?$/u.test(nick.value)) {
+              showCue('Periksa nama dan negara');
+              return;
+            }
+            racer = { name: nick.value.trim() || 'Tamu', country: country.value.toUpperCase() };
+            closeMenu();
+            endTour();world?.travel('race');
+          }),
+          btn('Papan peringkat', ranking)
+        );
+        heading('Ekspedisi');
+        const nav = el('div', 'bs-zone-list');
+        for (const [id, name] of Object.entries({
+          villa: 'Vila pantai',
+          reef: 'Gerbang karang',
+          shark: 'Hiu karang',
+          kelp: 'Pari & penyu',
+          pelagic: 'Paus & lumba-lumba',
+          trench: 'Rangka paus',
+          cave: 'Goa purba',
+          lagoon: 'Air terjun',
+          exit: 'Mulut goa',
+          storm: 'Pusaran badai',
+          barrel: 'Tong mesiu',
+        })) {
+          const b = btn(name, () => {
+            closeMenu();
+            world?.travel(id);
+            if (id === 'barrel') showCue('Maju sambil menahan Shift');
+          });
+          b.dataset.trip = id;
+          nav.append(b);
+        }
+        menuTabContent.append(nav);
+      } else if (tab === 'style') {
+        heading('Rona ikan');
+        const s: Livery = {
+          primary: '#ea7826',
+          secondary: '#fff3d2',
+          accent: '#1de5d3',
+          glow: false,
+          charm: false,
+          pattern: 'bars',
+          ...world?.style,
+        };
+        function preview() {
+          world?.paint(s);
+          const img = document.getElementById('menu-preview-img') as HTMLImageElement;
+          if (world) img.src = world.captureSnapshotDataUrl();
+        }
+        for (const [k, name] of [
+          ['primary', 'Tubuh'],
+          ['secondary', 'Sisik'],
+          ['accent', 'Sirip'],
+          ['glow', 'Bioluminesensi'],
+          ['charm', 'Anting bahari'],
+        ] as const) {
+          const row = el('label', 'bs-opt-row', name),
+            input = el('input');
+          if (k === 'glow' || k === 'charm') {
+            input.type = 'checkbox';
+            input.checked = s[k];
+            input.onchange = () => {
+              s[k] = input.checked;
+              preview();
+            };
+          } else {
+            input.type = 'color';
+            input.value = s[k];
+            input.onchange = () => {
+              s[k] = input.value;
+              preview();
+            };
+          }
+          row.append(input);
+          menuTabContent.append(row);
+        }
+        const sel = el('select', 'bs-input');
+        for (const [val, label] of Object.entries({ bars: 'Garis', dots: 'Bintik', plain: 'Polos' })) {
+          const item = el('option', '', label);
+          item.value = val;
+          sel.append(item);
+        }
+        sel.value = s.pattern;
+        sel.onchange = () => {
+          s.pattern = sel.value as Livery['pattern'];
+          preview();
+        };
+        menuTabContent.append(
+          sel,
+          btn('Pakai warna', () => {
+            preview();
+            closeMenu();
+          }),
+          btn('Pulihkan warna asli', () => {
+            world?.paint(null);
+            closeMenu();
+          })
+        );
+      } else if (tab === 'missions') {
+        heading('Misi penyelaman');
+        menuTabContent.append(
+          el('p', 'bs-wa-note', 'Setiap misi memberi 130 XP. Buka tingkat berikutnya dengan satu misi tambahan dan cukup XP.')
+        );
+        for (const [id, name] of Object.entries({
+          reef: 'Temukan gerbang karang',
+          project: 'Buka proyek kapal karam',
+          race: 'Selesaikan balap',
+          cave: 'Masuki goa',
+          article: 'Baca riset di rangka paus',
+          bio25: 'Temukan 25 biota',
+          bio50: 'Temukan 50 biota',
+          bio100: 'Temukan 100 biota',
+        })) {
+          menuTabContent.append(el('div', 'bs-opt-row', (world?.achievements.includes(id) ? '✓  ' : '○  ') + name));
+        }
+        menuTabContent.append(btn('Koleksi & simpan ikan', () => renderMenuTab('evolution')));
+      } else if (tab === 'options') {
+        menuTabContent.append(el('h3', 'bs-menu-title', 'Pengaturan'));
         const addRow = (label: string, btnLabel: string, onClick: () => void, accent = false) => {
           const row = el('div', 'bs-opt-row');
           row.append(el('span', 'bs-opt-label', label));
@@ -489,7 +836,11 @@ const initialDesc = seedData.profile.tagline;
           row.append(btn);
           menuTabContent.append(row);
         };
-        addRow('Audio Master', lastHud?.muted ? 'Off' : 'On', () => world?.toggleMute());
+        addRow('Tema kayu',themeNames[cabin],()=>{
+          cabin=(cabin+1)%3;setCabin()
+          try{localStorage.setItem('cabin.theme',String(cabin))}catch{}
+        })
+        addRow('Suara', lastHud?.muted ? 'Off' : 'On', () => world?.toggleMute());
         addRow('Musik Latar', lastHud?.musicEnabled === false ? 'Off' : 'On', () => {
           world?.setMusicEnabled(lastHud?.musicEnabled === false);
         });
@@ -498,7 +849,7 @@ const initialDesc = seedData.profile.tagline;
         const volRow = el('div', 'bs-opt-row');
         volRow.append(el('span', 'bs-opt-label', `Volume Musik (${Math.round((lastHud?.musicVolume ?? 0.62) * 100)}%)`));
         const volSlider = el('input', 'bs-range') as HTMLInputElement;
-        volSlider.type = 'range';
+        volSlider.type = 'range';volSlider.setAttribute('aria-label','Volume musik');
         volSlider.min = '0';
         volSlider.max = '100';
         volSlider.value = String(Math.round((lastHud?.musicVolume ?? 0.62) * 100));
@@ -559,21 +910,25 @@ const initialDesc = seedData.profile.tagline;
           menuTabContent.append(boltBtn);
         }
 
-        addRow('Quality', qualityLabels[portfolio.settings.quality], () => {
-          const next = qualities[(qualities.indexOf(portfolio.settings.quality) + 1) % qualities.length];
+        const diag=world?.diagnostics
+        if(diag)menuTabContent.append(el('p','bs-wa-note',diag.width+' × '+diag.height+' · '+diag.fps+' FPS · '+(diag.auto?'Otomatis':'Manual')))
+        addRow('Kualitas', qualityLabels[diag?.quality||portfolio.settings.quality], () => {
+          const next = qualities[(qualities.indexOf(diag?.quality||portfolio.settings.quality) + 1) % qualities.length];
           portfolio.settings.quality = next;
           world?.setQuality(next);
         });
-        addRow('Camera', lastHud?.cameraMode === 'first' ? 'POV Ikan (1P)' : 'Third Person (3P)', () => world?.toggleCameraMode());
-        addRow("I'm stuck!", 'Respawn', () => {
+        if(!diag?.auto)addRow('Penyesuaian','Otomatis',()=>world?.enableAdaptiveQuality())
+        addRow('Kamera', lastHud?.cameraMode === 'first' ? 'POV Ikan (1P)' : 'Third Person (3P)', () => world?.toggleCameraMode());
+        addRow('Tersangkut?', 'Ke laguna', () => {
           closeMenu();
           world?.respawnToLagoon();
         });
-        addRow('Intro', 'Replay', () => {
+        addRow('Pembuka', 'Putar ulang', () => {
           closeMenu();
-          world?.replayIntro();
+          endTour();world?.replayIntro();
         });
         addRow('Coins / XP', 'Reset', () => {
+          if(!confirm('Hapus koin, XP dan misi di perangkat ini?'))return
           skipAutoLoadAfterReset = true;
           world?.resetCoins();
           syncMenuPreviewLabels();
@@ -585,7 +940,7 @@ const initialDesc = seedData.profile.tagline;
         if (aLink) adminRow.append(aLink);
         menuTabContent.append(adminRow);
       } else if (tab === 'zones') {
-        menuTabContent.append(el('h3', 'bs-menu-title', 'NAVIGASI ZONA'));
+        menuTabContent.append(el('h3', 'bs-menu-title', 'Tujuan perjalanan'));
         const grid = el('div', 'bs-zone-list');
         OCEAN_ZONES.forEach((z) => {
           const b = el('button', 'bs-zone-item');
@@ -601,7 +956,7 @@ const initialDesc = seedData.profile.tagline;
         });
         menuTabContent.append(grid);
       } else if (tab === 'controls') {
-        menuTabContent.append(el('h3', 'bs-menu-title', 'KONTROL'));
+        menuTabContent.append(el('h3', 'bs-menu-title', 'Kendali'));
         const rows = [
           ['W / ↑', 'Berenang maju'],
           ['S / ↓', 'Putar balik kepala dulu (bukan mundur!)'],
@@ -611,7 +966,7 @@ const initialDesc = seedData.profile.tagline;
           ['Shift', 'Dash cepat'],
           ['Drag Mouse', 'Putar kamera'],
           ['C', 'Ganti kamera 3P / POV Ikan'],
-          ['E / Klik', 'Buka monumen (Gurita!)'],
+          ['Enter / E / Klik', 'Buka papan terdekat'],
         ];
         rows.forEach(([k, desc]) => {
           const r = el('div', 'bs-opt-row');
@@ -619,7 +974,7 @@ const initialDesc = seedData.profile.tagline;
           menuTabContent.append(r);
         });
       } else if (tab === 'evolution') {
-        menuTabContent.append(el('h3', 'bs-menu-title', 'EVOLUSI & KENALAN'));
+        menuTabContent.append(el('h3', 'bs-menu-title', 'Evolusi ikan'));
         if (prog) {
           const card = el('div', 'bs-evo-card');
           card.append(
@@ -630,14 +985,39 @@ const initialDesc = seedData.profile.tagline;
         }
         const tierGrid = el('div', 'bs-tier-grid');
         FISH_SPECIES.forEach((sp) => {
-          const unlocked = (prog?.xp ?? 0) >= sp.xpRequired;
-          const item = el('div', unlocked ? 'bs-tier unlocked' : 'bs-tier');
+          const unlocked = sp.level<=(world?.unlocked.length??1);
+          const item = el('button', unlocked ? 'bs-tier unlocked' : 'bs-tier');
+          item.disabled=!unlocked;item.onclick=()=>{world?.choose(sp.level-1);closeMenu()}
           item.textContent = `Lv.${sp.level} ${sp.name} (${sp.xpRequired} XP)`;
           tierGrid.append(item);
         });
         menuTabContent.append(tierGrid);
 
-        // Save/Load Visitor Fish with Name + WhatsApp ("Hitung-hitung kenalan!")
+        heading('Cadangan pribadi')
+        menuTabContent.append(el('p','bs-wa-note','Simpan XP, koin, misi, zona dan tampilan ikan tanpa nomor telepon. Berkas ini tidak mencakup album atau catatan balap.'))
+        const backupBtn=btn('Unduh progres',()=>{
+          const blob=new Blob([JSON.stringify({version:1,progress:world?.profile()})],{type:'application/json'})
+          const a=el('a');a.href=URL.createObjectURL(blob);a.download='laut-ilmi-progres.json';a.click()
+          setTimeout(()=>URL.revokeObjectURL(a.href),1500)
+        })
+        const file=el('input')
+        file.type='file';file.accept='application/json,.json';file.hidden=true
+        file.onchange=async()=>{
+          const dataFile=file.files?.[0]
+          if(!dataFile||!world)return
+          file.value=''
+          try{
+            if(dataFile.size>16384)throw Error()
+            const data=JSON.parse(await dataFile.text())
+            if(data.version!==1||!world.validProgress(data.progress))throw Error()
+            const current=world.profile()
+            if(!confirm('Pulihkan progres? XP '+current.xp+' → '+data.progress.xp+', koin '+current.coins+' → '+data.progress.coins+', misi '+current.missions.length+' → '+data.progress.missions.length+'.'))return
+            world.restore(data.progress);syncMenuPreviewLabels();renderMenuTab('evolution');showCue('Cadangan berhasil dipulihkan')
+          }catch{showCue('Berkas progres tidak sesuai')}
+        }
+        menuTabContent.append(backupBtn,btn('Pulihkan dari berkas',()=>file.click()),file)
+        heading('Profil opsional')
+        // Save/Load Visitor Fish with Name + WhatsApp
         const saved = loadVisitorProfile();
         const form = el('form', 'bs-wa-form');
         form.append(el('div', 'bs-wa-note', 'Simpan progres ikanmu dengan Nama & WhatsApp di browser ini agar bisa dipakai lagi!'));
@@ -659,7 +1039,10 @@ const initialDesc = seedData.profile.tagline;
           if (found) {
             skipAutoLoadAfterReset = false;
             nameIn.value = found.name;
-            world?.applyVisitorSave(found);
+            try{
+              const backup=localStorage.getItem('reef.snapshot.'+found.whatsapp)
+              if(backup)world?.restore(JSON.parse(backup));else world?.applyVisitorSave(found);
+            }catch{showCue('Salinan profil tidak tersedia');return}
             const loadedSp = getSpeciesForXp(found.xp);
             syncMenuPreviewLabels();
             showCue(`Selamat datang kembali, ${found.name}! Lv.${loadedSp.level} ${loadedSp.name}`, '#4ade80');
@@ -669,7 +1052,20 @@ const initialDesc = seedData.profile.tagline;
           }
         });
         btnRow.append(saveBtn, loadBtn);
-        form.append(nameIn, waIn, btnRow);
+        form.append(nameIn, waIn, btnRow)
+        if(import.meta.env.PUBLIC_OCEAN_SYNC==='1'){
+          const code=el('input','bs-input')
+          code.type='password';code.placeholder='Frasa rahasia pribadi (min. 12 karakter)';code.autocomplete='off'
+          const sync=async(save:boolean)=>{
+            if(code.value.length<12){showCue('Frasa minimal 12 karakter');return}
+            const result=await request({action:save?'save':'load',wa:normalizeWhatsapp(waIn.value),code:code.value,profile:save?world?.profile():undefined})
+            if(result?.profile){world?.restore(result.profile);renderMenuTab('evolution');syncMenuPreviewLabels()}
+            showCue(result?'Sinkronisasi selesai':'Gagal sinkron · periksa data')
+          }
+          const push=btn('Cadangkan',()=>sync(true)),pull=btn('Pulihkan',()=>sync(false))
+          push.type=pull.type='button'
+          form.append(el('p','bs-wa-note','Lintas perangkat · nomor dan frasa diproses server. Simpan frasa sendiri untuk memulihkan ikan.'),code,push,pull)
+        }
         form.addEventListener('submit', (e) => {
           e.preventDefault();
           const cur = world?.getProgressSave();
@@ -685,6 +1081,7 @@ const initialDesc = seedData.profile.tagline;
           });
           if (res) {
             skipAutoLoadAfterReset = false;
+            try{localStorage.setItem('reef.snapshot.'+res.whatsapp,JSON.stringify(world?.profile()))}catch{showCue('Penyimpanan penuh. Unduh progres.');return}
             showCue(`Ikan ${cur.species.name} tersimpan atas nama ${res.name}!`, '#4ade80');
             form.querySelectorAll('.wa-greet-link').forEach((n) => n.remove());
             const waText = encodeURIComponent(`Halo Ilmi! Saya ${res.name}, habis main portofolio lautan 3D kamu dan sampai Lv.${cur.species.level} ${cur.species.name} (${cur.coins} koin)!`);
@@ -700,7 +1097,7 @@ const initialDesc = seedData.profile.tagline;
         const counts = world?.getBiotaCounts() || { discovered: 0, total: MARINE_CATALOG.length, liveOrganisms: 0 };
         const discIds = world?.getDiscoveredBiotaIds() || new Set<string>();
         menuTabContent.append(
-          el('h3', 'bs-menu-title', 'BIOTA LAUT'),
+          el('h3', 'bs-menu-title', 'Biota laut'),
           el('div', 'bs-biota-summary', `${counts.discovered}/${counts.total} spesies ditemukan • ${counts.liveOrganisms} organisme hidup di samudra`)
         );
 
@@ -769,7 +1166,7 @@ const initialDesc = seedData.profile.tagline;
         renderList();
         menuTabContent.append(listBox);
       } else if (tab === 'cv') {
-        menuTabContent.append(el('h3', 'bs-menu-title', 'PORTOFOLIO & CV'));
+        menuTabContent.append(el('h3', 'bs-menu-title', 'Karya dan CV'));
         menuTabContent.append(el('p', 'bs-opt-label', `${portfolio.projects.length} Proyek Nyata GitHub • ${portfolio.experiences.length} Pengalaman • ${portfolio.committees.length} Kepanitiaan • ${portfolio.achievements.length} Prestasi • ${portfolio.publications.length} Publikasi & Buku`));
         const openBtn = el('button', 'bs-outline-btn accent', 'Buka Ringkasan CV Lengkap');
         openBtn.type = 'button';
@@ -779,7 +1176,7 @@ const initialDesc = seedData.profile.tagline;
         });
         menuTabContent.append(openBtn);
       } else {
-        menuTabContent.append(el('h3', 'bs-menu-title', 'TENTANG'));
+        menuTabContent.append(el('h3', 'bs-menu-title', 'Tentang Ilmi'));
         menuTabContent.append(el('p', 'bs-opt-label', portfolio.profile.bio));
         const row = el('div', 'bs-wa-btns');
         portfolio.socials.filter((s) => s.enabled).forEach((s) => {
@@ -793,7 +1190,9 @@ const initialDesc = seedData.profile.tagline;
     function openMenu(tab = activeMenuTab) {
       closeMap();
       const snap = world?.captureSnapshotDataUrl();
+      currentPhoto=snap||''
       if (snap) menuPreviewImg.src = snap;
+      else menuPreviewImg.removeAttribute('src')
       syncMenuPreviewLabels();
       renderMenuTab(tab);
       menuModal.classList.remove('hidden');
@@ -806,9 +1205,20 @@ const initialDesc = seedData.profile.tagline;
     }
 
     // ── Octopus Wooden Showcase Modal ──
+    let closeBoard=0;
+    function present(duo=false){
+      clearTimeout(closeBoard)
+      monumentModal.removeAttribute('inert')
+      if(monumentModal.classList.contains("hidden"))monumentModal.querySelector<HTMLElement>(".octo-card-shell")!.style.opacity="0";
+      world?.setOctopusShowcaseOpen(true,duo)
+      monumentModal.classList.remove('hidden')
+      octoBoardCard.scrollTop=0
+      requestAnimationFrame(syncOctoScrollHint);syncInputBlock()
+    }
     function openMonumentModal(payload: MonumentPayload) {
       modalContent.replaceChildren();
-      world?.setOctopusShowcaseOpen(true);
+      if(payload.kind==='project'&&lastHud?.activeZone?.id==='projects')world?.complete('project')
+      if(payload.kind==='publication'&&lastHud&&lastHud.depth>100)world?.complete('article')
 
       const title = (t: string) => {
         const h3 = el('h3', 'octo-title', t);
@@ -816,6 +1226,19 @@ const initialDesc = seedData.profile.tagline;
         return h3;
       };
 
+      const archiveLink=(link:string,label:string)=>{
+        const a=el('a','bs-outline-btn',label+' ↗')
+        a.href='/cv/#'+link;a.target='_blank';a.rel='noopener'
+        return a
+      }
+      const detail=(heading:HTMLElement,id:string,type:'karya'|'publikasi')=>{
+        if((type==='karya'?published.projects:published.publications).some(x=>x.id===id)){
+          const a=el('a','board-detail',heading.textContent+' ↗')
+          a.href='/'+type+'/'+encodeURIComponent(id)+'/';a.target='_blank';a.rel='noopener'
+          a.title='Baca halaman lengkap';heading.replaceChildren(a)
+        }
+        return heading
+      }
       if (payload.kind === 'profile') {
         const p = payload.data;
         modalContent.append(el('div', 'octo-kicker', 'PROFIL & BIO'), title(p.name), el('div', 'octo-meta', `${p.role} • ${p.location}`), el('p', 'octo-body', p.bio));
@@ -830,7 +1253,7 @@ const initialDesc = seedData.profile.tagline;
         modalContent.append(row);
       } else if (payload.kind === 'project') {
         const pr = payload.data;
-        modalContent.append(el('div', 'octo-kicker', `PROYEK • ${pr.category}`), title(pr.title), el('div', 'octo-meta', `${pr.year}${pr.featured ? ' • Unggulan' : ''}`), el('p', 'octo-body', pr.description || pr.summary));
+        modalContent.append(el('div', 'octo-kicker', `PROYEK • ${pr.category}`), detail(title(pr.title),pr.id,'karya'), el('div', 'octo-meta', `${pr.year}${pr.featured ? ' • Unggulan' : ''}`), el('p', 'octo-body', pr.summary || pr.description));
         const tags = el('div', 'tag-row');
         pr.tech.forEach((t) => tags.append(el('span', 'tag', t)));
         modalContent.append(tags);
@@ -846,17 +1269,18 @@ const initialDesc = seedData.profile.tagline;
         }
         const repo = safeLink('Kode GitHub ↗', pr.repoUrl, 'bs-outline-btn');
         if (repo) actions.append(repo);
-        modalContent.append(actions);
+        modalContent.insertBefore(actions,tags)
       } else if (payload.kind === 'publication') {
         const pub = payload.data;
-        modalContent.append(el('div', 'octo-kicker', pub.kind.toUpperCase()), title(pub.title), el('div', 'octo-meta', `${pub.venue} • ${pub.year}`), el('p', 'octo-body', pub.description));
+        modalContent.append(el('div', 'octo-kicker', pub.kind.toUpperCase()), detail(title(pub.title),pub.id,'publikasi'), el('div', 'octo-meta', `${pub.venue} • ${pub.year}`), el('p', 'octo-body', pub.description));
         if (pub.url) {
           const l = safeLink('Buka DOI / Tautan ↗', pub.url, 'bs-outline-btn accent');
-          if (l) modalContent.append(l);
+          if(l)modalContent.insertBefore(l,modalContent.querySelector(".octo-meta"));
         }
       } else if (payload.kind === 'committees') {
         modalContent.append(el('div', 'octo-kicker', 'REKAM JEJAK'), title(`Kepanitiaan (${payload.data.length})`));
         const list = el('div', 'octo-scroll-list');
+        modalContent.append(archiveLink('organisasi','Lihat riwayat dan cari acara'))
         payload.data.forEach((c) => {
           const item = el('div', 'octo-list-item');
           item.append(el('strong', '', `${c.year} — ${c.event}`), el('div', 'octo-meta', c.role));
@@ -867,6 +1291,7 @@ const initialDesc = seedData.profile.tagline;
         const ex = payload.data;
         modalContent.append(el('div', 'octo-kicker', 'PENGALAMAN'), title(ex.role), el('div', 'octo-meta', `${ex.organization} • ${ex.period}`), el('p', 'octo-body', ex.description));
         const ul = el('ul', 'octo-list');
+        modalContent.append(archiveLink('pengalaman','Semua peran dan kegiatan'))
         ex.highlights.forEach((h) => ul.append(el('li', '', h)));
         modalContent.append(ul);
       } else if (payload.kind === 'education') {
@@ -888,16 +1313,35 @@ const initialDesc = seedData.profile.tagline;
       } else {
         modalContent.append(el('div', 'octo-kicker', 'RAHASIA SAMUDRA'), title(payload.data.title), el('div', 'octo-meta', payload.data.subtitle), el('p', 'octo-body', payload.data.body));
       }
-      monumentModal.classList.remove('hidden');
-      octoBoardCard.scrollTop = 0;
-      requestAnimationFrame(() => syncOctoScrollHint());
-      syncInputBlock();
+      if(payload.kind==='project'||payload.kind==='publication'){
+        const items=payload.kind==='project'?portfolio.projects:portfolio.publications
+        const i=items.findIndex(a=>a.id===payload.data.id)
+        const row=el('div','page-turn')
+        for(const step of [-1,1]){
+          const b=el('button','bs-outline-btn',step<0?'←':'→')
+          b.setAttribute('aria-label',step<0?'Sebelumnya':'Berikutnya')
+          b.onclick=()=>{
+            const j=(i+step+items.length)%items.length
+            modalContent.animate([{opacity:.1,transform:'translateX('+step*20+'px)'},{opacity:1,transform:'none'}],{duration:390})
+            openMonumentModal(payload.kind==='project'?{kind:'project',data:portfolio.projects[j]}:{kind:'publication',data:portfolio.publications[j]})
+          }
+          if(step===1)row.append(el('small','',(i+1)+' / '+items.length))
+          row.append(b)
+        }
+        modalContent.append(row)
+      }
+      present()
     }
 
     function closeModal() {
-      monumentModal.classList.add('hidden');
+      if(monumentModal.classList.contains('hidden')||monumentModal.inert)return;
+      monumentModal.inert=true
       world?.setOctopusShowcaseOpen(false);
-      syncInputBlock();
+      closeBoard=window.setTimeout(()=>{
+        monumentModal.classList.add('hidden');
+        monumentModal.removeAttribute('inert')
+        syncInputBlock();
+      },matchMedia('(prefers-reduced-motion:reduce)').matches?0:560);
     }
 
     // ── Complete 2D CV Drawer ──
@@ -1009,7 +1453,7 @@ const initialDesc = seedData.profile.tagline;
           const sq = el('span', 'world-diamond-sq');
           const lbl = el('span', 'world-diamond-label');
           const txt = el('span', 'world-diamond-text');
-          const key = el('kbd', 'world-enter-key', 'Enter ↵');
+          const key = el('kbd', 'world-enter-key', '↵');
           lbl.append(txt, key);
           btn.append(sq, lbl);
           btn.addEventListener('click', () => {
@@ -1022,7 +1466,10 @@ const initialDesc = seedData.profile.tagline;
         }
         entry.btn.className = m.isPrimary ? 'world-diamond primary' : 'world-diamond';
         entry.btn.style.left = `${m.x}px`;
-        entry.btn.style.top = `${m.y}px`;
+        const inset=Math.min(window.innerWidth*.41,190)
+        const center=Math.max(inset,Math.min(innerWidth-inset,m.x))
+        entry.lbl.style.transform='translateX('+(center-m.x)+'px)'
+        entry.btn.style.top = `${Math.max(48,Math.min(innerHeight-36,m.y))}px`;
         entry.btn.setAttribute('aria-label', m.label);
         entry.sq.style.borderColor = m.accent;
         entry.txt.textContent = m.label;
@@ -1037,6 +1484,7 @@ const initialDesc = seedData.profile.tagline;
 
     function updateHud(state: WorldHudState) {
       lastHud = state;
+      document.getElementById('timing')!.textContent=world?.timing??''
       btnPreloaderAudio.textContent = state.muted ? 'Suara: Off' : 'Suara: On';
       const inIntro = state.phase === 'intro' || state.phase === 'waking';
       btnIntroSkip.classList.toggle('hidden', !inIntro);
@@ -1103,24 +1551,27 @@ const initialDesc = seedData.profile.tagline;
       },
       onIntroComplete() {
         if (!skipAutoLoadAfterReset) {
+          try{const data=localStorage.getItem('reef.v10');if(data){world?.restore(JSON.parse(data));return}}catch{}
           const saved = loadVisitorProfile();
-          if (saved) world?.applyVisitorSave(saved);
+          if(saved)world?.applyVisitorSave(saved);
         }
       },
     });
 
     void world.init().catch((err) => {
       console.error('OceanWorld init error:', err);
-      progressStatus.textContent = 'WebGL tidak tersedia — klik Lihat CV 2D.';
+      progressStatus.textContent = 'WebGL tidak tersedia. Buka Karya & CV.';
+      recovery.hidden=false;
       btnStart.disabled = true;
     });
 
     btnStart.addEventListener('click', () => {
       preloader.classList.add('fade-out');
-      world?.startAutoIntro();
+      if(matchMedia('(prefers-reduced-motion:reduce)').matches)world?.skipIntro()
+      else world?.startAutoIntro();
     });
     btnPreloaderAudio.addEventListener('click', () => world?.toggleMute());
-    btnPreloaderCv.addEventListener('click', openCvDrawer);
+    btnPreloaderCv.setAttribute('aria-label','Buka karya dan CV tanpa dunia 3D');
     btnIntroSkip.addEventListener('click', () => world?.skipIntro());
 
     btnMenu.addEventListener('click', () => openMenu());
@@ -1141,7 +1592,24 @@ const initialDesc = seedData.profile.tagline;
     cvDrawer.addEventListener('click', (e) => { if (e.target === cvDrawer) closeCvDrawer(); });
 
     window.addEventListener('keydown', (e) => {
+      if (e.key==='Enter'&&!e.repeat&&!btnStart.disabled&&!preloader.classList.contains('fade-out')&&cvDrawer.classList.contains('hidden')&&!(e.target instanceof HTMLButtonElement)&&!(e.target instanceof HTMLAnchorElement)){e.preventDefault();btnStart.click();return}
+      if(focusedDialog===menuModal&&e.target instanceof HTMLButtonElement&&e.target.matches('.bs-tab-btn')&&['ArrowRight','ArrowLeft','Home','End'].includes(e.key)){
+        e.preventDefault()
+        const tabs=Array.from(menuModal.querySelectorAll<HTMLButtonElement>('.bs-tab-btn'))
+        const i=tabs.indexOf(e.target)
+        const target=tabs[e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length]
+        target.focus();target.click()
+        return
+      }
+      if(e.key==='Tab'&&focusedDialog){
+        const items=Array.from(focusedDialog.querySelectorAll<HTMLElement>('a[href],button:not(:disabled),input:not(:disabled),select,textarea,[tabindex="0"]')).filter(el=>el.getClientRects().length>0)
+        const i=items.indexOf(document.activeElement as HTMLElement)
+        if(i<0||i===(e.shiftKey?0:items.length-1)){
+          e.preventDefault();items[e.shiftKey?items.length-1:0]?.focus()
+        }
+      }
       if (e.key === 'Escape') {
+        if(!focusedDialog)endTour()
         closeModal();
         closeMenu();
         closeMap();

@@ -25,8 +25,8 @@ export function createOrangeCat(textures: ProceduralTexturePack): OrangeCatContr
   const pinkMat = new THREE.MeshStandardMaterial({ color: '#fb7185', roughness: 0.55 });
   const collarMat = new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.4 });
   const bellMat = new THREE.MeshStandardMaterial({ color: '#fbbf24', metalness: 0.75, roughness: 0.25 });
-  const eyeMat = new THREE.MeshStandardMaterial({ color: '#84cc16', emissive: '#365314', emissiveIntensity: 0.18, roughness: 0.1 });
-  const pupilMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.08 });
+  const eyeMat = new THREE.MeshStandardMaterial({ color: '#dd964a', emissive: '#74280b', emissiveIntensity: 0.18, roughness: 0.1 });
+  const pupilMat = new THREE.MeshStandardMaterial({ color: '#231413', roughness: 0.08 });
   const whiskerMat = new THREE.MeshBasicMaterial({ color: '#f8fafc' });
 
   const torsoGeo = new THREE.CapsuleGeometry(0.32, 0.72, 10, 16);
@@ -55,8 +55,9 @@ export function createOrangeCat(textures: ProceduralTexturePack): OrangeCatContr
   headGroup.position.set(0, 0.92, -0.58);
   bodyPivot.add(headGroup);
 
+  const eyes:THREE.Mesh[]=[],ears:THREE.Mesh[]=[];
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 18, 16), furMat);
-  head.scale.set(1.08, 0.95, 1.0);
+  head.scale.set(1.2, 1.055, 1.02);
   head.castShadow = true;
   headGroup.add(head);
 
@@ -74,13 +75,15 @@ export function createOrangeCat(textures: ProceduralTexturePack): OrangeCatContr
   headGroup.add(nose);
 
   for (const side of [-1, 1]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 10), eyeMat);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.081, 18, 12), eyeMat);
     eye.position.set(side * 0.125, 0.06, -0.245);
     headGroup.add(eye);
-    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 8), pupilMat);
-    pupil.scale.set(0.65, 1.15, 0.6);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.058, 16, 12), pupilMat);
+    pupil.scale.set(0.94, 1.15, 0.62);
     pupil.position.set(side * 0.125, 0.06, -0.298);
-    headGroup.add(pupil);
+    const sparkle=new THREE.Mesh(new THREE.SphereGeometry(.017,8,6),whiskerMat)
+    sparkle.position.set(side*.125-.016,.083,-.338);
+    headGroup.add(pupil,sparkle);eyes.push(eye,pupil,sparkle);
   }
 
   const earGeo = new THREE.ConeGeometry(0.12, 0.24, 4);
@@ -97,7 +100,7 @@ export function createOrangeCat(textures: ProceduralTexturePack): OrangeCatContr
     inner.position.set(side * 0.185, 0.245, -0.078);
     inner.rotation.z = -side * 0.26;
     inner.rotation.y = side * 0.3;
-    headGroup.add(inner);
+    headGroup.add(inner);ears.push(ear,inner);
   }
 
   const whiskerGeo = new THREE.CylinderGeometry(0.006, 0.003, 0.24, 4);
@@ -160,6 +163,10 @@ export function createOrangeCat(textures: ProceduralTexturePack): OrangeCatContr
   return {
     root,
     update(time, state, phase) {
+      const blink=1-.94*Math.max(0,Math.cos(time*1.7-2.2))**112
+      for(const eye of eyes)eye.scale.y=blink*(eye.material===pupilMat?1.15:1)
+      ears.forEach((ear,i)=>ear.rotation.x=.065*Math.sin(time*2.7+i*.1)+.24*Math.max(0,Math.cos(time*2.17+Math.floor(i/2)))**18)
+      headGroup.rotation.y=state==='idle'?-.27+.14*Math.sin(time*1.32):-.155*(1-Math.min(phase,1))
       if (state === 'idle') {
         bodyPivot.position.y = Math.sin(time * 2.2) * 0.015;
         bodyPivot.rotation.x = -0.12;
@@ -195,11 +202,11 @@ export function createOrangeCat(textures: ProceduralTexturePack): OrangeCatContr
         tailBase.rotation.z = Math.sin(stride * 0.5) * 0.28;
         tailMid.rotation.z = Math.sin(stride * 0.5 - 0.7) * 0.38;
       } else if (state === 'stalk') {
-        const walk = time * 8.0;
+        const walk = phase * Math.PI*2/.7;
         bodyPivot.position.y = Math.abs(Math.sin(walk)) * 0.04;
         bodyPivot.rotation.x = Math.sin(walk) * 0.03;
         headGroup.position.set(0, 0.92, -0.58);
-        headGroup.rotation.x = 0.12 + Math.sin(time * 3) * 0.04;
+        headGroup.rotation.x = -.24 + Math.sin(walk) * .04;
         headGroup.rotation.z = Math.sin(time * 2.2) * 0.05;
         legPivots[0].rotation.x = Math.sin(walk) * 0.42;
         legPivots[1].rotation.x = -Math.sin(walk) * 0.42;
@@ -214,7 +221,7 @@ export function createOrangeCat(textures: ProceduralTexturePack): OrangeCatContr
         bodyPivot.rotation.x = 0.08 * t;
         bodyPivot.rotation.z = Math.sin(time * 22) * 0.065 * t;
         headGroup.position.set(0, 0.82 - 0.1 * t, -0.62);
-        headGroup.rotation.x = 0.26 * t;
+        headGroup.rotation.x = -.24-.14*t;
         legPivots[0].rotation.x = -0.45 * t;
         legPivots[1].rotation.x = -0.45 * t;
         legPivots[2].rotation.x = 0.38 * t;
@@ -223,14 +230,14 @@ export function createOrangeCat(textures: ProceduralTexturePack): OrangeCatContr
         tailMid.rotation.z = Math.sin(time * 13 - 0.6) * 0.62;
         tailBase.rotation.x = -0.2;
       } else if (state === 'lunge') {
-        const lungeAmt = Math.sin(THREE.MathUtils.clamp(phase, 0, 1) * Math.PI);
-        bodyPivot.position.y = lungeAmt * 0.16;
+        const lungeAmt=THREE.MathUtils.smoothstep(phase,0,.4)*(1-THREE.MathUtils.smoothstep(phase,.43,1));
+        bodyPivot.position.y = -.08+.11*lungeAmt;
         bodyPivot.rotation.x = 0.12 * lungeAmt;
         headGroup.position.set(0, 0.94 + lungeAmt * 0.05, -0.58 - lungeAmt * 0.1);
-        headGroup.rotation.x = 0.3 * lungeAmt;
+        headGroup.rotation.x = -.32-.16*lungeAmt;
         headGroup.rotation.z = -0.06 * lungeAmt;
-        legPivots[0].rotation.x = -1.35 * lungeAmt;
-        legPivots[1].rotation.x = -0.45 * lungeAmt;
+        legPivots[0].rotation.x = 1.38 * lungeAmt;
+        legPivots[1].rotation.x = .36*lungeAmt;
         legPivots[2].rotation.x = 0.55 * lungeAmt;
         legPivots[3].rotation.x = 0.55 * lungeAmt;
         tailBase.rotation.z = Math.sin(time * 11) * 0.45;
@@ -241,7 +248,7 @@ export function createOrangeCat(textures: ProceduralTexturePack): OrangeCatContr
         bodyPivot.rotation.x = -0.18;
         bodyPivot.rotation.z = 0;
         headGroup.position.set(0, 0.92, -0.58);
-        headGroup.rotation.x = 0.56 + Math.sin(time * 1.8) * 0.05;
+        headGroup.rotation.x = -.52 + Math.sin(time * 1.8) * 0.05;
         headGroup.rotation.z = Math.sin(time * 1.1) * 0.12;
         legPivots[0].rotation.x = 0.18;
         legPivots[1].rotation.x = 0.18;
@@ -251,6 +258,19 @@ export function createOrangeCat(textures: ProceduralTexturePack): OrangeCatContr
         tailMid.rotation.z = Math.sin(time * 2.2 - 0.7) * 0.35;
         tailBase.rotation.x = -0.35;
       }
+      // Solve each weight-bearing paw against the deck after pitch and breathing.
+      const pitch=bodyPivot.rotation.x, roll=bodyPivot.rotation.z
+      legPivots.forEach((leg,i)=>{
+        const [,restY,z]=legPositions[i]
+        const angle=leg.rotation.x+pitch
+        if(state==='run'||(state==='lunge'&&i===0)){
+          leg.position.y=restY
+          return
+        }
+        const lift=state==='stalk'? .065*Math.max(0,Math.cos(phase*Math.PI*2/.7)*(i===0||i===3?1:-1)):0
+        const target=.074+lift-bodyPivot.position.y-Math.sin(roll)*leg.position.x+Math.sin(pitch)*z
+        leg.position.y=(target+.38*Math.cos(angle)-.025*Math.sin(angle))/Math.cos(pitch)
+      })
     },
     dispose() {
       const geos = new Set<THREE.BufferGeometry>();

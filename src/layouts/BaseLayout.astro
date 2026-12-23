@@ -1,12 +1,16 @@
 ---
+import '@fontsource-variable/fraunces/index.css';
+import '@fontsource-variable/plus-jakarta-sans/index.css';
 import '../styles/global.css';
 
 interface Props {
   title?: string;
+  lang?: 'id' | 'en';
   description?: string;
 }
 
 const {
+  lang='id',
   title = 'M. Ilmi Alfaridzi — Portofolio Lautan 3D Interaktif',
   description = 'Portofolio 3D interaktif M. Ilmi Alfaridzi — Mahasiswa Teknik Informatika, Full-Stack Developer, COO KaryaKita.',
 } = Astro.props;
@@ -15,11 +19,13 @@ const ogImageUrl = Astro.site ? new URL('/og-image.png', Astro.site).href : '/og
 ---
 
 <!doctype html>
-<html lang="id">
+<html lang={lang}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content={description} />
+    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site || Astro.url)} />
+    <meta property="og:url" content={new URL(Astro.url.pathname, Astro.site || Astro.url)} />
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
@@ -35,12 +41,6 @@ const ogImageUrl = Astro.site ? new URL('/og-image.png', Astro.site).href : '/og
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/icon-512.png" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap"
-      rel="stylesheet"
-    />
     <title>{title}</title>
   </head>
   <body>

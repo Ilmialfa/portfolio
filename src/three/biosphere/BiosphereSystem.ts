@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import type { MarineArchetype } from '../../lib/types';
 import {
-  CAVE_CENTER,
   CAVE_FLOOR_Y,
   isInsideCave,
   mulberry32,
@@ -26,6 +25,7 @@ interface BioSchool {
   orbitR: number;
   angle: number;
   speed: number;
+  roomX:number;roomZ:number;
   homeX: number;
   homeZ: number;
   habitat: MarineHabitat;
@@ -57,6 +57,7 @@ interface ArchBatch {
   mat: THREE.ShaderMaterial;
   fxAttr: THREE.InstancedBufferAttribute;
   items: BioOrganism[];
+  originals: Float32Array[];
 }
 
 export interface BiosphereUpdateResult {
@@ -84,10 +85,10 @@ const HABITAT_CENTERS: Record<MarineHabitat, [number, number, number][]> = {
   reef: [[-18, -32, 18], [16, -34, 16], [34, -28, 16], [-32, -14, 16], [28, 24, 16]],
   kelp: [[-66, 30, 24], [-84, 16, 18], [-54, 48, 18]],
   wreck: [[-58, -38, 22], [-74, -52, 16], [-42, -56, 16]],
-  pelagic: [[0, -60, 28], [60, -40, 26], [-95, -10, 32], [88, 12, 28], [-20, 96, 32], [95, -52, 24]],
-  surface: [[-30, -24, 28], [14, -52, 28], [-48, 66, 28], [76, 56, 28], [16, 86, 28]],
-  trench: [[0, -104, 28], [-22, -98, 22], [24, -100, 22], [0, -84, 18]],
-  cave: [[CAVE_CENTER.x, CAVE_CENTER.z, 18]],
+  pelagic: [[-315,30,80],[280,112,85],[-310,-356,104],[432,-122,80],[-120,198,75],[-140,36,36]],
+  surface: [[-300,22,64],[292,115,72],[88,334,72],[-110,61,48]],
+  trench: [[0,-655,72],[148,-536,92],[-420,315,85],[0,-104,18]],
+  cave: [[132,-108,15],[182,-108,15],[182,-165,17],[239,-108,16]],
 };
 
 export class BiosphereSystem {
@@ -136,7 +137,7 @@ export class BiosphereSystem {
           const px = cx + Math.cos(a) * rad;
           const pz = cz + Math.sin(a) * rad;
           if (sp.habitat === 'cave') {
-            if (Math.hypot(px - CAVE_CENTER.x, pz - CAVE_CENTER.z) > 23.0) return false;
+            if (Math.hypot(px - hx, pz - hz) > 23.0) return false;
           } else {
             if (isInsideCave(px, pz)) return false;
             if (seabedHeight(px, pz) > minClear) return false;
@@ -167,8 +168,8 @@ export class BiosphereSystem {
       }
       if (!foundValid) {
         // Fallback safely onto guaranteed open-water habitat anchor with tight orbit
-        sx = sp.habitat === 'cave' ? CAVE_CENTER.x : hx;
-        sz = sp.habitat === 'cave' ? CAVE_CENTER.z : hz;
+        sx = hx;
+        sz = hz;
         if (sp.habitat !== 'cave' && seabedHeight(sx, sz) > -2.0) {
           sx = -18;
           sz = 46;
@@ -192,7 +193,7 @@ export class BiosphereSystem {
         orbitR,
         angle: rand() * Math.PI * 2,
         speed: (sp.speed / 18) * (0.65 + rand() * 0.5) * (rand() > 0.5 ? 1 : -1),
-        homeX: sx,
+        roomX:hx,roomZ:hz,homeX:sx,
         homeZ: sz,
         habitat: sp.habitat,
       });
@@ -263,9 +264,9 @@ export class BiosphereSystem {
 
       const mat = createBiosphereMaterial(arch);
       const mesh = new THREE.InstancedMesh(geo, mat, count);
-      mesh.frustumCulled = false;
+      mesh.frustumCulled = true;
       this.root.add(mesh);
-      this.batches.push({ arch, mesh, geo, mat, fxAttr, items });
+      this.batches.push({ arch, mesh, geo, mat, fxAttr, items, originals:[col1.slice(),col2.slice(),col3.slice(),params.slice(),fx.slice()] });
     }
   }
 
@@ -299,6 +300,7 @@ export class BiosphereSystem {
       }));
   }
 
+  public range=155
   public update(
     time: number,
     dt: number,
@@ -308,7 +310,8 @@ export class BiosphereSystem {
     weather: BiosphereWeatherInput,
     fogColor: THREE.Color,
     fogNear: number,
-    fogFar: number
+    fogFar: number,
+    cameraPos?: THREE.Vector3
   ): BiosphereUpdateResult {
     const safeDt = Math.min(dt, 0.05);
     if (this.discoveryCooldown > 0) this.discoveryCooldown -= safeDt;
@@ -344,10 +347,18 @@ export class BiosphereSystem {
       const isUpright = batch.arch === 'jellyfish_medusa' || batch.arch === 'seahorse_pipe';
       const isFlatGround = batch.arch === 'echinoderm_star';
 
+      let active=0
+      const attrs=['aColor1','aColor2','aColor3','aParams','aFx'].map(k=>batch.geo.attributes[k])
       for (let i = 0; i < batch.items.length; i++) {
         const o = batch.items[i];
         const sp = o.species;
         const sch = this.schools[o.schoolIdx];
+        if((sch.cx-playerPos.x)**2+(sch.cz-playerPos.z)**2 > this.range**2)continue
+        const slot=active++
+        for(let k=0;k<attrs.length;k++){
+          const a=attrs[k],n=a.itemSize
+          a.array.set(batch.originals[k].subarray(i*n,i*n+n),slot*n)
+        }
         if (o.fxCooldown > 0) o.fxCooldown -= safeDt;
 
         // Weather preference activity & diel vertical migration
@@ -374,10 +385,10 @@ export class BiosphereSystem {
         let tz = sch.cz + Math.sin(ang) * o.offsetR * cohesion;
         const isBenthic = sp.behavior === 'benthic_crawl' || isFlatGround || batch.arch === 'crustacean';
         if (sp.habitat === 'cave') {
-          const dc = Math.hypot(tx - CAVE_CENTER.x, tz - CAVE_CENTER.z);
+          const dc = Math.hypot(tx - sch.roomX, tz - sch.roomZ);
           if (dc > 23.5) {
-            tx = CAVE_CENTER.x + ((tx - CAVE_CENTER.x) / dc) * 22.0;
-            tz = CAVE_CENTER.z + ((tz - CAVE_CENTER.z) / dc) * 22.0;
+            tx = sch.roomX + ((tx - sch.roomX) / dc) * 22.0;
+            tz = sch.roomZ + ((tz - sch.roomZ) / dc) * 22.0;
           }
         } else if (isInsideCave(tx, tz) || seabedHeight(tx, tz) > -0.85) {
           tx = sch.homeX;
@@ -500,7 +511,24 @@ export class BiosphereSystem {
           if (distT > 0.08) {
             this.tmpTarget.divideScalar(distT);
             const step = Math.min(distT, moveRate * safeDt);
-            o.pos.addScaledVector(this.tmpTarget, step);
+            if(sp.behavior==='schooling'){
+              // Each school occupies consecutive slots. Only inspect nearby schoolmates.
+              const steer=this.tmpTarget.multiplyScalar(moveRate)
+              let peers=0,ax=0,ay=0,az=0
+              for(let j=Math.max(0,i-6);j<Math.min(batch.items.length,i+7);j++){
+                const b=batch.items[j];if(j===i||b.schoolIdx!==o.schoolIdx)continue
+                const d=b.pos.distanceToSquared(o.pos)
+                if(d>25)continue
+                const repel=d<1.2?-1.85/Math.max(.08,d):.065
+                ax+=(b.pos.x-o.pos.x)*repel+b.vel.x*.23
+                ay+=(b.pos.y-o.pos.y)*repel+b.vel.y*.23
+                az+=(b.pos.z-o.pos.z)*repel+b.vel.z*.23
+                peers++
+              }
+              if(peers){steer.x+=ax/peers;steer.y+=ay/peers;steer.z+=az/peers}
+              o.vel.lerp(steer,1-Math.exp(-4*safeDt)).clampLength(0,moveRate*1.3)
+              o.pos.addScaledVector(o.vel,safeDt);this.tmpTarget.copy(o.vel).normalize()
+            }else o.pos.addScaledVector(this.tmpTarget, step);
             // Smooth wind drift for surface drifters
             if (sp.behavior === 'drift' && o.pos.y > -5.5 && sp.habitat !== 'cave') {
               o.pos.x += weather.windX * weather.windStrength * 0.25 * safeDt;
@@ -516,10 +544,10 @@ export class BiosphereSystem {
 
           // Keep strictly inside valid water column (never float in mid-air above dry sand or clip cave walls!)
           if (sp.habitat === 'cave') {
-            const dc = Math.hypot(o.pos.x - CAVE_CENTER.x, o.pos.z - CAVE_CENTER.z);
+            const dc = Math.hypot(o.pos.x - sch.roomX, o.pos.z - sch.roomZ);
             if (dc > 24.0) {
-              o.pos.x = CAVE_CENTER.x + ((o.pos.x - CAVE_CENTER.x) / dc) * 23.0;
-              o.pos.z = CAVE_CENTER.z + ((o.pos.z - CAVE_CENTER.z) / dc) * 23.0;
+              o.pos.x = sch.roomX + ((o.pos.x - sch.roomX) / dc) * 23.0;
+              o.pos.z = sch.roomZ + ((o.pos.z - sch.roomZ) / dc) * 23.0;
             }
           } else {
             if (isInsideCave(o.pos.x, o.pos.z) || seabedHeight(o.pos.x, o.pos.z) > -0.78) {
@@ -554,17 +582,22 @@ export class BiosphereSystem {
           this.dummy.rotation.order = 'YXZ';
           this.dummy.rotation.set(o.pitch, o.yaw, 0);
         }
+        // Skip geometry intersecting the near plane while keeping the simulation alive.
+        if(cameraPos && o.pos.distanceToSquared(cameraPos)<(.72+sp.size*Math.max(...sp.aspect)*.92)**2){
+          active--
+          continue
+        }
         this.dummy.scale.set(sp.size * sp.aspect[0], sp.size * sp.aspect[1], sp.size * sp.aspect[2]);
         this.dummy.updateMatrix();
-        batch.mesh.setMatrixAt(i, this.dummy.matrix);
+        batch.mesh.setMatrixAt(slot, this.dummy.matrix);
 
-        fxArr[i * 4 + 1] = o.puffAmt;
-        fxArr[i * 4 + 2] = o.flashAmt;
-        fxArr[i * 4 + 3] = speedNorm;
+        fxArr[slot * 4 + 1] = o.puffAmt;
+        fxArr[slot * 4 + 2] = o.flashAmt;
+        fxArr[slot * 4 + 3] = speedNorm;
       }
 
-      batch.mesh.instanceMatrix.needsUpdate = true;
-      batch.fxAttr.needsUpdate = true;
+      batch.mesh.count=active;batch.mesh.visible=active>0
+      if(active){attrs.forEach(a=>a.needsUpdate=true);batch.mesh.instanceMatrix.needsUpdate = true;batch.fxAttr.needsUpdate = true;batch.mesh.computeBoundingSphere()}
     }
 
     this.fxPool.update(safeDt);

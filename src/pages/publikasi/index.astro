@@ -1,0 +1,5 @@
+---
+import Journal from '../../layouts/Journal.astro';
+import {publications} from '../../data/portfolio.json';
+---
+<Journal title="Publikasi dan buku"><p class="eyebrow">Perpustakaan Ilmi</p><h1>Publikasi dan buku</h1>{publications.map(p=><article><h3><a href={'/publikasi/'+p.id+'/'}>{p.title} ↗</a></h3><small>{p.kind} · {p.year} · {p.venue}</small><p>{p.description}</p></article>)}</Journal>

@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import {createHeroFish,type HeroFishController} from './fishSpecies'
+import type {ProceduralTexturePack} from '../textures'
 import type { PublicationItem } from '../../lib/types';
 import { CAVE_CENTER, CAVE_FLOOR_Y, isInsideCave, mulberry32, seabedHeight } from '../noise';
 
@@ -29,6 +31,8 @@ export interface WildlifeController {
   root: THREE.Group;
   messengers: MessengerCreature[];
   getJellyInfos: () => { x: number; y: number; z: number; radius: number }[];
+  observeShark: (time:number)=>void;
+  observeKelp: (time:number)=>void;
   getPredatorInfos: () => { x: number; y: number; z: number; chasing: boolean }[];
   update: (time: number, dt: number, playerPos: THREE.Vector3, predatorImmune: boolean, nightAmt?: number, stormAmt?: number) => WildlifeUpdateResult;
   dispose: () => void;
@@ -55,13 +59,14 @@ function createTropicalFishGeo(): THREE.BufferGeometry {
   return merged;
 }
 
-export function createMarineWildlife(publications: PublicationItem[]): WildlifeController {
+export function createMarineWildlife(publications: PublicationItem[], textures:ProceduralTexturePack, water:THREE.ShaderMaterial): WildlifeController {
   const root = new THREE.Group();
   root.name = 'MarineWildlife';
   const rand = mulberry32(4207);
 
   // ── 1. Edible Baitfish Schools (+5 XP when eaten!) ──
   const schoolConfigs = [
+    { cx:-315,cz:2,cy:-14,r:11,count:148,color:'#88dfe4',speed:.45},
     { cx: -16, cz: -24, cy: -7.5, r: 9, count: 40, color: '#facc15', speed: 0.45 },
     { cx: -48, cz: -34, cy: -10.5, r: 15, count: 44, color: '#2dd4bf', speed: 0.38 },
     { cx: 52, cz: -36, cy: -10.8, r: 14, count: 40, color: '#fb7185', speed: 0.4 },
@@ -88,7 +93,7 @@ export function createMarineWildlife(publications: PublicationItem[]): WildlifeC
       roughness: 0.35,
     });
     const mesh = new THREE.InstancedMesh(fishGeo, mat, cfg.count);
-    mesh.frustumCulled = false;
+    mesh.frustumCulled=true;mesh.boundingSphere=new THREE.Sphere(new THREE.Vector3(cfg.cx,cfg.cy,cfg.cz),cfg.r+18)
     const boids = [];
     for (let i = 0; i < cfg.count; i++) {
       boids.push({
@@ -151,6 +156,20 @@ export function createMarineWildlife(publications: PublicationItem[]): WildlifeC
         rz: 16 + idx * 2,
         speed: 0.12 + (idx % 3) * 0.02,
       };
+      if(idx===2)Object.assign(mc,{cx:-66,cz:18,cy:-7.8,rx:8,rz:8})
+      const mantle=new THREE.Mesh(new THREE.SphereGeometry(1,16,10),mantaMat)
+      mantle.scale.set(.61,.252,1.46)
+      const mouth=new THREE.Mesh(new THREE.SphereGeometry(1,12,7),scrollMat)
+      mouth.scale.set(.48,.053,.155);mouth.position.set(0,-.079,1.28)
+      const lobes=new THREE.CapsuleGeometry(.098,.43,4,8)
+      for(const s of [-1,1]){
+        const lobe=new THREE.Mesh(lobes,mantaMat)
+        lobe.position.set(.379*s,.016,1.286)
+        lobe.rotation.x=Math.PI/2
+        g.add(lobe)
+      }
+      g.add(mantle,mouth)
+      g.traverse(o=>{if(o instanceof THREE.Mesh)o.castShadow=true})
       messengers.push(mc);
       messengerParts.push({ lw, rw, m: mc });
     } else {
@@ -165,7 +184,18 @@ export function createMarineWildlife(publications: PublicationItem[]): WildlifeC
       const scroll = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 1.15, 8), scrollMat);
       scroll.rotation.z = Math.PI / 2;
       scroll.position.set(0, 1.0, 0);
-      g.add(body, lure, stalk, scroll);
+      const caudal=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),lanternBodyMat)
+      caudal.scale.set(.11,.58,.51);caudal.position.z=-1.43
+      const jaw=new THREE.Mesh(new THREE.SphereGeometry(1,18,9),lanternBodyMat)
+      jaw.scale.set(.58,.23,.6);jaw.position.set(0,-.4,.85)
+      for(const side of [-1,1]){
+        const iris=new THREE.Mesh(new THREE.SphereGeometry(.11,12,9),lanternLureMat)
+        iris.position.set(side*.5,.19,.92)
+        const fin=new THREE.Mesh(new THREE.SphereGeometry(1,12,9),lanternBodyMat)
+        fin.position.set(side*.77,-.31,-.27);fin.scale.set(.4,.075,.5);fin.rotation.y=side*.69
+        g.add(iris,fin)
+      }
+      g.add(body,lure,stalk,scroll,caudal,jaw)
       const mc: MessengerCreature = {
         id: `pub-${pub.id}`,
         group: g,
@@ -180,8 +210,9 @@ export function createMarineWildlife(publications: PublicationItem[]): WildlifeC
         rz: 13 + (idx % 2) * 3,
         speed: 0.14 + (idx % 2) * 0.03,
       };
+      if(idx===0) Object.assign(mc,{cx:0,cz:-649,cy:seabedHeight(0,-650)+4,rx:4,rz:3})
       messengers.push(mc);
-      messengerParts.push({ m: mc });
+      messengerParts.push({m:mc,lw:caudal});
     }
     root.add(g);
   });
@@ -254,13 +285,10 @@ export function createMarineWildlife(publications: PublicationItem[]): WildlifeC
     jellies.push({ group: g, bell, tents, baseX: x, baseY: y, baseZ: z, phase: rand() * Math.PI * 2, radius: 2.35 * sc });
   }
 
-  // ── 4. Patrol Predator Sharks (chase small fish; flee from Dolphin/Shark/Orca/Whale!) ──
-  const sharkMat = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.4, metalness: 0.15 });
-  const sharkBellyMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.55 });
-  const sharkEyeMat = new THREE.MeshBasicMaterial({ color: '#fb7185' });
+  // The observation route includes a non-aggressive pass in the open sand.
   const predators: {
     group: THREE.Group;
-    tail: THREE.Object3D;
+    animal: HeroFishController;
     home: THREE.Vector3;
     pos: THREE.Vector3;
     yaw: number;
@@ -268,41 +296,25 @@ export function createMarineWildlife(publications: PublicationItem[]): WildlifeC
     chasing: boolean;
   }[] = [];
 
+  let strikeAt=-100,attacker=-1
+  const strikeTarget=new THREE.Vector3()
   const predatorHomes = [
     new THREE.Vector3(-68, -11.5, -34),
     new THREE.Vector3(56, -13.5, -30),
     new THREE.Vector3(10, -24.5, -96),
     new THREE.Vector3(-48, -12.5, 48),
+    new THREE.Vector3(-24, seabedHeight(-24,-48)+2.27, -48),
   ];
 
   for (let i = 0; i < predatorHomes.length; i++) {
     const g = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.SphereGeometry(0.66, 14, 10), sharkMat);
-    body.scale.set(0.75, 0.76, 2.75);
-    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), sharkBellyMat);
-    belly.scale.set(0.72, 0.3, 2.1);
-    belly.position.set(0, -0.22, 0.15);
-    const dorsal = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.25, 4), sharkMat);
-    dorsal.scale.set(0.28, 1.0, 0.9);
-    dorsal.position.set(0, 0.72, 0);
-    dorsal.rotation.x = -0.3;
-    const tail = new THREE.Group();
-    tail.position.set(0, 0, -1.65);
-    const tFin = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.35, 4), sharkMat);
-    tFin.scale.set(0.22, 1.0, 1.0);
-    tFin.rotation.x = -Math.PI / 2;
-    tFin.position.z = -0.5;
-    tail.add(tFin);
-    for (const s of [-1, 1]) {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 6), sharkEyeMat);
-      eye.position.set(s * 0.34, 0.1, 1.25);
-      g.add(eye);
-    }
-    g.add(body, belly, dorsal, tail);
-    g.scale.setScalar(1.22);
+    const animal=createHeroFish(textures,'orange',water)
+    animal.setSpecies('shark')
+    animal.root.rotation.y=Math.PI
+    g.add(animal.root)
     g.position.copy(predatorHomes[i]);
     root.add(g);
-    predators.push({ group: g, tail, home: predatorHomes[i].clone(), pos: predatorHomes[i].clone(), yaw: 0, phase: i * 1.7, chasing: false });
+    predators.push({ group: g, animal, home: predatorHomes[i].clone(), pos: predatorHomes[i].clone(), yaw: 0, phase: i * 1.7, chasing: false });
   }
 
   // ── 5. Peaceful Sea Turtles (with sculpted 4 flippers, carapace rim, tail & eyes!) ──
@@ -321,7 +333,7 @@ export function createMarineWildlife(publications: PublicationItem[]): WildlifeC
   const turtles: { group: THREE.Group; fl: THREE.Object3D; fr: THREE.Object3D; cx: number; cz: number; cy: number; r: number; speed: number; phase: number }[] = [];
   for (const [cx, cz, cy, r, ph] of [
     [-16, -18, -4.6, 12, 0.2],
-    [-46, 12, -8.5, 16, 1.4],
+    [-66, 18, -9.6, 10, 1.4],
     [40, -26, -7.8, 15, 2.5],
     [54, 42, -9.2, 14, 3.8],
   ]) {
@@ -350,7 +362,21 @@ export function createMarineWildlife(publications: PublicationItem[]): WildlifeC
     const br = new THREE.Mesh(flipGeo, tSkinMat);
     br.scale.set(0.48, 0.72, 0.52);
     br.position.set(0.44, -0.1, -0.78);
+    const scutes=prep(new THREE.DodecahedronGeometry(1,0))
+    scutes.scale(.223,.069,.265)
+    for(let k=-2;k<3;k++){
+      const height=.394-.034*k*k
+      const plate=new THREE.Mesh(scutes,tRimMat)
+      plate.position.set(0,height,k*.31);g.add(plate)
+      if(Math.abs(k)===2)continue
+      for(const s of [-1,1]){
+        const border=new THREE.Mesh(scutes,tRimMat)
+        border.position.set(.36*s,height-.073,k*.324+.061)
+        border.rotation.z=-s*.34;g.add(border)
+      }
+    }
     g.add(sh, rim, hd, fl, fr, bl, br);
+    g.traverse(o=>{if(o instanceof THREE.Mesh)o.castShadow=true})
     root.add(g);
     turtles.push({ group: g, fl, fr, cx, cz, cy, r, speed: 0.12, phase: ph });
   }
@@ -365,6 +391,15 @@ export function createMarineWildlife(publications: PublicationItem[]): WildlifeC
     messengers,
     getJellyInfos() {
       return jellies.map((j) => ({ x: j.group.position.x, y: j.group.position.y, z: j.group.position.z, radius: j.radius }));
+    },
+    observeKelp(time:number){
+      const ray=messengers.find(m=>m.cx===-66&&m.kind==='manta')
+      if(ray)ray.phase=1.15-time*ray.speed
+      turtles[1].phase=1.57-time*turtles[1].speed
+    },
+    observeShark(t:number){
+      const p=predators[predators.length-1]
+      p.phase=-t
     },
     getPredatorInfos() {
       return predators.map((p) => ({ x: p.pos.x, y: p.pos.y, z: p.pos.z, chasing: p.chasing }));
@@ -382,6 +417,8 @@ export function createMarineWildlife(publications: PublicationItem[]): WildlifeC
 
       // Baitfish schools (flee + edible!)
       for (const s of schools) {
+        s.mesh.visible=(playerPos.x-s.cfg.cx)**2+(playerPos.z-s.cfg.cz)**2<85**2
+        if(!s.mesh.visible)continue
         for (let i = 0; i < s.boids.length; i++) {
           const b = s.boids[i];
           if (time < b.respawnAt) {
@@ -430,8 +467,12 @@ export function createMarineWildlife(publications: PublicationItem[]): WildlifeC
         const nx = m.cx + Math.cos(a + 0.12) * m.rx;
         const nz = m.cz + Math.sin(a + 0.12) * m.rz;
         m.group.lookAt(nx, Math.max(seabedHeight(nx, nz) + 3.0, y), nz);
+        if(mp.lw&&!mp.rw){mp.lw.rotation.y=Math.sin(time*5+m.phase)*.58;mp.lw.position.x=-mp.lw.rotation.y*.6}
         if (mp.lw && mp.rw) {
-          const flap = Math.sin(time * 1.9 + m.phase) * 0.25;
+          const cycle=time*1.63+m.phase
+          const flap=Math.sin(cycle)*.32+Math.sin(cycle*2-.5)*.044
+          mp.lw.rotation.x=mp.rw.rotation.x=.094*Math.cos(cycle)
+          m.group.rotateZ(Math.sin(cycle*.45)*.085)
           mp.lw.rotation.z = flap;
           mp.rw.rotation.z = -flap;
         }
@@ -454,10 +495,33 @@ export function createMarineWildlife(publications: PublicationItem[]): WildlifeC
 
       // Patrol sharks calmly as ambient wildlife (no chasing player!)
       for (const p of predators) {
+        if(p===predators[predators.length-1]){
+          const theta=(time+p.phase)*.244-.32
+          const x=p.home.x+Math.sin(theta)*4.35,z=p.home.z+(Math.cos(theta)-1)*3.75
+          p.pos.set(x,Math.max(p.home.y,seabedHeight(x,z)+1.3)+.1*Math.sin(theta*2),z)
+          p.group.position.copy(p.pos)
+          p.group.rotation.set(0,Math.atan2(4.35*Math.cos(theta),-3.75*Math.sin(theta)),0)
+          if(p.group.visible)p.animal.update(time,2.9,.21,'swim')
+          continue
+        }
         const a = time * 0.25 + p.phase;
         tmpTarget.set(p.home.x + Math.cos(a) * 18, p.home.y + Math.sin(time * 0.8 + p.phase) * 1.8, p.home.z + Math.sin(a) * 18);
         p.chasing = false;
-        const speed = 5.4;
+        const idx=predators.indexOf(p)
+        if(!predatorImmune && time-strikeAt>38 && playerPos.distanceTo(p.pos)<9 && playerPos.z<0){
+          attacker=idx;strikeAt=time;strikeTarget.copy(playerPos)
+        }
+        const age=time-strikeAt
+        p.chasing=idx===attacker && age<1.55
+        let speed=5.4
+        if(p.chasing){
+          chasedByPredator=true
+          tmpTarget.copy(strikeTarget)
+          speed=age<1.05?.28:21
+          if(age>=1.05 && playerPos.distanceTo(p.pos)<2 && !predatorImmune){
+            predatorPush=playerPos.clone().sub(p.pos).normalize();attacker=-1
+          }
+        }
         tmpVec.copy(tmpTarget).sub(p.pos);
         if (tmpVec.lengthSq() > 0.1) {
           tmpVec.normalize();
@@ -467,7 +531,7 @@ export function createMarineWildlife(publications: PublicationItem[]): WildlifeC
           p.group.position.copy(p.pos);
           p.group.lookAt(p.pos.x + tmpVec.x * 5, p.pos.y + tmpVec.y * 2, p.pos.z + tmpVec.z * 5);
         }
-        p.tail.rotation.y = Math.sin(time * (p.chasing ? 15 : 7) + p.phase) * 0.36;
+        if(p.group.visible)p.animal.update(time,p.chasing?15:5,0,'swim')
       }
 
       // Gentle Turtles
@@ -475,14 +539,17 @@ export function createMarineWildlife(publications: PublicationItem[]): WildlifeC
         const a = t.phase + time * t.speed;
         const x = t.cx + Math.cos(a) * t.r;
         const z = t.cz + Math.sin(a) * t.r;
-        const y = t.cy + Math.sin(time * 0.7 + t.phase) * 0.6;
+        const y = Math.max(seabedHeight(x,z)+1.26,t.cy+Math.sin(time*.7+t.phase)*.6);
         t.group.position.set(x, y, z);
         t.group.lookAt(t.cx + Math.cos(a + 0.1) * t.r, y, t.cz + Math.sin(a + 0.1) * t.r);
-        const stroke = Math.sin(time * 2.4 + t.phase);
+        const glide=time*1.88+t.phase
+        const stroke=Math.sin(glide)+.18*Math.sin(glide*2)
+        t.fl.rotation.y=.15+.36*Math.sin(glide-.55)
+        t.fr.rotation.y=-t.fl.rotation.y
         t.fl.rotation.x = stroke * 0.35;
         t.fr.rotation.x = stroke * 0.35;
-        t.fl.rotation.z = Math.cos(time * 2.4 + t.phase) * 0.18;
-        t.fr.rotation.z = -Math.cos(time * 2.4 + t.phase) * 0.18;
+        t.fl.rotation.z = Math.cos(glide)*.46;
+        t.fr.rotation.z = -Math.cos(glide)*.46;
       }
 
       return { stungByJelly, chasedByPredator, predatorPush, preyEaten };
@@ -499,9 +566,7 @@ export function createMarineWildlife(publications: PublicationItem[]): WildlifeC
       lanternBodyMat.dispose();
       lanternLureMat.dispose();
       jellyMats.forEach((m) => m.dispose());
-      sharkMat.dispose();
-      sharkBellyMat.dispose();
-      sharkEyeMat.dispose();
+      predators.forEach(p=>p.animal.dispose())
       tShellMat.dispose();
       tRimMat.dispose();
       tSkinMat.dispose();

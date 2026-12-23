@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createCoralGarden } from './coralGarden';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { OCEAN_ZONES } from '../../lib/portfolioStore';
 import {
@@ -26,6 +27,7 @@ export interface OceanCoin {
 export interface ReefWorldController {
   root: THREE.Group;
   seabedMat: THREE.ShaderMaterial;
+  garden: ReturnType<typeof createCoralGarden>;
   kelpMat: THREE.ShaderMaterial;
   seagrassMat: THREE.ShaderMaterial;
   seaFanMat: THREE.ShaderMaterial;
@@ -52,46 +54,6 @@ function prepGeo(geo: THREE.BufferGeometry, keepUv = false): THREE.BufferGeometr
   if (!keepUv) g.deleteAttribute('uv');
   if (!g.attributes.normal) g.computeVertexNormals();
   return g;
-}
-
-function createStaghornGeometry(): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
-  const addBranch = (base: THREE.Vector3, dir: THREE.Vector3, len: number, rBot: number, rTop: number) => {
-    const cyl = new THREE.CylinderGeometry(rTop, rBot, len, 6, 1);
-    cyl.translate(0, len / 2, 0);
-    const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
-    cyl.applyMatrix4(new THREE.Matrix4().compose(base, quat, new THREE.Vector3(1, 1, 1)));
-    parts.push(prepGeo(cyl));
-    cyl.dispose();
-    return base.clone().addScaledVector(dir.clone().normalize(), len);
-  };
-  const top = addBranch(new THREE.Vector3(), new THREE.Vector3(0.05, 1, 0.03), 0.72, 0.16, 0.12);
-  for (const d of [
-    new THREE.Vector3(0.62, 0.85, 0.25),
-    new THREE.Vector3(-0.58, 0.92, 0.3),
-    new THREE.Vector3(0.18, 0.88, -0.64),
-    new THREE.Vector3(-0.22, 0.82, 0.58),
-  ]) {
-    const mid = addBranch(top.clone().add(new THREE.Vector3(0, -0.18, 0)), d, 0.82, 0.11, 0.072);
-    addBranch(mid, d.clone().add(new THREE.Vector3(0.32, 0.55, -0.18)), 0.52, 0.068, 0.04);
-    addBranch(mid, d.clone().add(new THREE.Vector3(-0.28, 0.62, 0.24)), 0.46, 0.065, 0.038);
-  }
-  const merged = mergeGeometries(parts, false)!;
-  parts.forEach((p) => p.dispose());
-  merged.computeVertexNormals();
-  return merged;
-}
-
-function createBrainCoralGeometry(): THREE.BufferGeometry {
-  const geo = new THREE.DodecahedronGeometry(0.95, 2);
-  const p = geo.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = Math.max(-0.15, p.getY(i)), z = p.getZ(i);
-    const groove = Math.sin(x * 6.5) * Math.cos(z * 6.5) * 0.08 + 1.0;
-    p.setXYZ(i, x * groove * 1.1, y * 0.85, z * groove * 1.05);
-  }
-  geo.computeVertexNormals();
-  return geo;
 }
 
 function createGiantKelpGeometry(): THREE.BufferGeometry {
@@ -196,18 +158,28 @@ export function createReefWorld(
   const rand = mulberry32(2026);
 
   // ── 1. Expanded Stylized Seabed Terrain (540m x 540m!) ──
-  const segs = quality === 'low' ? 92 : quality === 'medium' ? 124 : 156;
-  const terrainGeo = new THREE.PlaneGeometry(TERRAIN_SIZE, TERRAIN_SIZE, segs, segs);
-  terrainGeo.rotateX(-Math.PI / 2);
-  const posAttr = terrainGeo.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < posAttr.count; i++) {
-    posAttr.setY(i, seabedHeight(posAttr.getX(i), posAttr.getZ(i)));
-  }
-  terrainGeo.computeVertexNormals();
   const seabedMat = createSeabedMaterial();
-  const terrainMesh = new THREE.Mesh(terrainGeo, seabedMat);
-  terrainMesh.receiveShadow = true;
-  root.add(terrainMesh);
+  // Adjacent tiles share their border samples. Dense lagoon tiles use skirts at the shelf.
+  const size=128;
+  for(let ix=-9;ix<9;ix++)for(let iz=-9;iz<9;iz++){
+    const x=(ix+.5)*size,z=(iz+.5)*size;
+    if(Math.hypot(x,z)>TERRAIN_SIZE/2+70)continue;
+    const n=Math.abs(x)<320&&Math.abs(z)<320?96:20;
+    const geo=new THREE.PlaneGeometry(size,size,n,n).rotateX(-Math.PI/2);
+    const a=geo.attributes.position;
+    for(let i=0;i<a.count;i++){
+      const wx=x+a.getX(i),wz=z+a.getZ(i);
+      let h=seabedHeight(wx,wz);
+      if(n===96&&(Math.abs(wx)===256||Math.abs(wz)===256)){
+        const dx=Math.abs(wx)!==256;
+        const t=(dx?wx:wz)*20/128, l=Math.floor(t)*128/20;
+        h=THREE.MathUtils.lerp(seabedHeight(dx?l:wx,dx?wz:l),seabedHeight(dx?l+6.4:wx,dx?wz:l+6.4),t-Math.floor(t));
+      }
+      a.setY(i,h);
+    }
+    geo.computeVertexNormals();geo.computeBoundingSphere();
+    const tile=new THREE.Mesh(geo,seabedMat);tile.position.set(x,0,z);tile.userData.tile=true;root.add(tile);
+  }
 
   const distToSegment = (px: number, pz: number, ax: number, az: number, bx: number, bz: number): number => {
     const abx = bx - ax, abz = bz - az;
@@ -221,12 +193,12 @@ export function createReefWorld(
     for (const zItem of OCEAN_ZONES) {
       if (Math.hypot(x - zItem.x, z - zItem.z) < pad) return false;
     }
-    // Keep pier -> Gerbang Profil corridor crystal clear
+    // Keep pier -> Gerbang Profil corridor reef clear
     if (Math.abs(x + 1.5) < 7.5 && z < 4 && z > -28) return false;
     // Keep Shipwreck amphitheater + SE arrival sightline unobstructed for galleon hull & crates!
     if (distToSegment(x, z, -28, -16, -62, -40) < (isRock ? 14.5 : 10.5)) return false;
     if (Math.hypot(x + 62, z + 40) < (isRock ? 29.0 : 18.0)) return false;
-    // Keep Social Cove open bay & arrival sightline crystal clear for all 5 sculptures!
+    // Keep Social Cove open bay & arrival sightline reef clear for all 5 sculptures!
     if (distToSegment(x, z, -6, 38, -6, 70) < (isRock ? 16.5 : 12.5)) return false;
     if (Math.hypot(x + 6, z - 64) < (isRock ? 22.0 : 16.0)) return false;
     // Keep Marble Ruins interior & open southern approach sightline clear!
@@ -260,6 +232,7 @@ export function createReefWorld(
     const sz = 1.5 + rand() * 3.4;
     dummy.position.set(x, y + sy * 0.2, z);
     dummy.rotation.set(rand() * 0.3, rand() * Math.PI * 2, rand() * 0.3);
+    if(Math.hypot(x+24,z+50)<11)continue
     dummy.scale.set(sx, sy, sz);
     dummy.updateMatrix();
     rockMesh.setMatrixAt(placed, dummy.matrix);
@@ -275,110 +248,9 @@ export function createReefWorld(
   if (rockMesh.instanceColor) rockMesh.instanceColor.needsUpdate = true;
   root.add(rockMesh);
 
-  const isGentleSlope = (x: number, z: number): boolean => {
-    const dx = seabedHeight(x + 1.5, z) - seabedHeight(x - 1.5, z);
-    const dz = seabedHeight(x, z + 1.5) - seabedHeight(x, z - 1.5);
-    return Math.hypot(dx, dz) / 3.0 < 0.34;
-  };
-
-  // ── 3. Strict Depth-Zoned Coral Reefs (NO CORAL in shallow sandy beach y > -3.8!) ──
-  const coralPalette = ['#fb7185', '#fb923c', '#facc15', '#2dd4bf', '#c084fc', '#38bdf8', '#f472b6'];
-
-  // 3a. Brain Corals (-3.8 to -22m)
-  const brainCount = quality === 'low' ? 110 : 210;
-  const brainGeo = createBrainCoralGeometry();
-  const brainMat = new THREE.MeshStandardMaterial({ roughness: 0.76, flatShading: true });
-  const brainMesh = new THREE.InstancedMesh(brainGeo, brainMat, brainCount);
-  placed = 0;
-  for (let att = 0; att < brainCount * 10 && placed < brainCount; att++) {
-    const r = 14 + Math.sqrt(rand()) * 145;
-    const a = rand() * Math.PI * 2;
-    const x = Math.cos(a) * r;
-    const z = Math.sin(a) * r;
-    const y = seabedHeight(x, z);
-    if (y > -3.8 || y < -22 || !isClearOfZones(x, z, 11.5) || !isGentleSlope(x, z)) continue;
-    const sc = 0.65 + rand() * 1.25;
-    dummy.position.set(x, y - 0.05, z);
-    dummy.rotation.set(0, rand() * Math.PI * 2, 0);
-    dummy.scale.setScalar(sc);
-    dummy.updateMatrix();
-    brainMesh.setMatrixAt(placed, dummy.matrix);
-    color.set(coralPalette[Math.floor(rand() * coralPalette.length)]);
-    brainMesh.setColorAt(placed, color);
-    placed++;
-  }
-  brainMesh.count = placed;
-  brainMesh.instanceMatrix.needsUpdate = true;
-  if (brainMesh.instanceColor) brainMesh.instanceColor.needsUpdate = true;
-  root.add(brainMesh);
-
-  // 3b. Branching Staghorn Corals (-4.2 to -21m)
-  const stagCount = quality === 'low' ? 105 : 195;
-  const stagGeo = createStaghornGeometry();
-  const stagMat = new THREE.MeshStandardMaterial({ roughness: 0.68, flatShading: true });
-  const stagMesh = new THREE.InstancedMesh(stagGeo, stagMat, stagCount);
-  placed = 0;
-  for (let att = 0; att < stagCount * 10 && placed < stagCount; att++) {
-    const r = 16 + Math.sqrt(rand()) * 140;
-    const a = rand() * Math.PI * 2;
-    const x = Math.cos(a) * r;
-    const z = Math.sin(a) * r;
-    const y = seabedHeight(x, z);
-    if (y > -4.2 || y < -21 || !isClearOfZones(x, z, 11) || !isGentleSlope(x, z)) continue;
-    const sc = 0.78 + rand() * 1.2;
-    dummy.position.set(x, y - 0.08, z);
-    dummy.rotation.set((rand() - 0.5) * 0.14, rand() * Math.PI * 2, (rand() - 0.5) * 0.14);
-    dummy.scale.setScalar(sc);
-    dummy.updateMatrix();
-    stagMesh.setMatrixAt(placed, dummy.matrix);
-    color.set(coralPalette[(placed + 3) % coralPalette.length]);
-    stagMesh.setColorAt(placed, color);
-    placed++;
-  }
-  stagMesh.count = placed;
-  stagMesh.instanceMatrix.needsUpdate = true;
-  if (stagMesh.instanceColor) stagMesh.instanceColor.needsUpdate = true;
-  root.add(stagMesh);
-
-  // 3c. Fluted Table Corals with sturdy reef stalks seated solidly in sand (-4.5 to -20m)
-  const plateCount = quality === 'low' ? 70 : 135;
-  const plateParts: THREE.BufferGeometry[] = [];
-  const capGeo = new THREE.CylinderGeometry(1.42, 0.42, 0.28, 16, 1);
-  capGeo.translate(0, 0.72, 0);
-  const stalkGeo = new THREE.CylinderGeometry(0.32, 0.56, 1.15, 10, 1);
-  stalkGeo.translate(0, 0.14, 0);
-  plateParts.push(prepGeo(capGeo), prepGeo(stalkGeo));
-  capGeo.dispose();
-  stalkGeo.dispose();
-  const plateGeo = mergeGeometries(plateParts, false)!;
-  plateParts.forEach((p) => p.dispose());
-  plateGeo.computeVertexNormals();
-  const plateMat = new THREE.MeshStandardMaterial({ roughness: 0.72, flatShading: true });
-  const plateMesh = new THREE.InstancedMesh(plateGeo, plateMat, plateCount);
-  placed = 0;
-  for (let att = 0; att < plateCount * 10 && placed < plateCount; att++) {
-    const r = 16 + Math.sqrt(rand()) * 135;
-    const a = rand() * Math.PI * 2;
-    const x = Math.cos(a) * r;
-    const z = Math.sin(a) * r;
-    const y = seabedHeight(x, z);
-    if (y > -4.5 || y < -20 || !isClearOfZones(x, z, 12) || !isGentleSlope(x, z)) continue;
-    const sc = 0.7 + rand() * 1.1;
-    dummy.position.set(x, y - 0.12, z);
-    dummy.rotation.set((rand() - 0.5) * 0.1, rand() * Math.PI * 2, (rand() - 0.5) * 0.1);
-    dummy.scale.set(sc * 1.12, sc, sc * 1.12);
-    dummy.updateMatrix();
-    plateMesh.setMatrixAt(placed, dummy.matrix);
-    color.set(coralPalette[placed % coralPalette.length]);
-    plateMesh.setColorAt(placed, color);
-    placed++;
-  }
-  plateMesh.count = placed;
-  plateMesh.instanceMatrix.needsUpdate = true;
-  if (plateMesh.instanceColor) plateMesh.instanceColor.needsUpdate = true;
-  root.add(plateMesh);
-
-  // 3d. Lacy Gorgonian Sea Fans (-4.8 to -24m)
+  const garden=createCoralGarden(seabedMat,colliders);
+  root.add(garden.root);
+  const coralPalette=['#be674d','#d48b50','#e5bc79','#39a39c','#965b9a'];
   const fanCount = quality === 'low' ? 75 : 145;
   const fanGeo = new THREE.PlaneGeometry(2.1, 2.3, 2, 4);
   fanGeo.translate(0, 1.1, 0);
@@ -486,50 +358,43 @@ export function createReefWorld(
   const stoneMat = new THREE.MeshStandardMaterial({ map: textures.marble, roughness: 0.78 });
   const woodWreckMat = new THREE.MeshStandardMaterial({ map: textures.woodPlank, color: '#9c7148', roughness: 0.86 });
   const darkWreckMat = new THREE.MeshStandardMaterial({ color: '#422c19', roughness: 0.92 });
-  const crystalCyanMat = new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#0ea5e9', emissiveIntensity: 1.3, roughness: 0.16 });
-  const crystalGoldMat = new THREE.MeshStandardMaterial({ color: '#fde047', emissive: '#f59e0b', emissiveIntensity: 1.0, roughness: 0.18, metalness: 0.55 });
+  const reefCyanMat = new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#0ea5e9', emissiveIntensity: 1.3, roughness: 0.16 });
+  const reefGoldMat = new THREE.MeshStandardMaterial({ color: '#fde047', emissive: '#f59e0b', emissiveIntensity: 1.0, roughness: 0.18, metalness: 0.55 });
   const warmLanternMat = new THREE.MeshBasicMaterial({ color: '#fde68a' });
   const brassMat = new THREE.MeshStandardMaterial({ color: '#eab308', metalness: 0.7, roughness: 0.3 });
 
   // 5a. Gerbang Profil coral arch at (-2, -28) — cleanly submerged below waves!
   const archY = seabedHeight(-2, -28);
-  const arch = new THREE.Group();
-  arch.position.set(-2, archY, -28);
-  arch.add(new THREE.Mesh(new THREE.TorusGeometry(6.2, 0.96, 10, 26, Math.PI), stoneMat));
-  const archGlow = new THREE.Mesh(new THREE.TorusGeometry(5.95, 0.12, 6, 30, Math.PI), crystalCyanMat);
-  archGlow.position.z = 0.72;
-  arch.add(archGlow);
-  for (const sx of [-6.2, 6.2]) {
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.75, 1.4, 10), stoneMat);
-    base.position.set(sx, 0.2, 0);
-    arch.add(base);
-    colliders.addCylinder(`arch-leg-${sx}`, -2 + sx, -28, archY - 1, archY + 6.5, 1.5, 'arch');
-  }
-  root.add(arch);
+  colliders.addSphere('pearl-bank',.37,seabedHeight(.37,-27)+.67,-27,1.05,'rock');
+  for (const sx of [-6.2,6.2]) colliders.addCylinder(`arch-leg-${sx}`, -2+sx,-28,archY-1,archY+5.2,1.5,'arch');
 
-  // 5b. Sunken Wooden Galleon Wreck at (-62, -40) — SOLID hull + strandable deck!
   const shipX = -62, shipZ = -40, shipRotY = 1.05;
   const shipY = seabedHeight(shipX, shipZ);
   const ship = new THREE.Group();
   ship.position.set(shipX, shipY + 1.8, shipZ);
   ship.rotation.set(0.05, shipRotY, -0.1);
-  const gHullShape = new THREE.Shape();
-  gHullShape.moveTo(0, 8.8);
-  gHullShape.quadraticCurveTo(3.6, 5.4, 3.85, 0.5);
-  gHullShape.quadraticCurveTo(3.75, -4.8, 2.65, -7.6);
-  gHullShape.lineTo(-2.65, -7.6);
-  gHullShape.quadraticCurveTo(-3.75, -4.8, -3.85, 0.5);
-  gHullShape.quadraticCurveTo(-3.6, 5.4, 0, 8.8);
-  const gHullGeo = new THREE.ExtrudeGeometry(gHullShape, { depth: 3.3, bevelEnabled: true, bevelThickness: 0.35, bevelSize: 0.22, bevelSegments: 2 });
-  gHullGeo.rotateX(Math.PI / 2);
-  const gHull = new THREE.Mesh(gHullGeo, woodWreckMat);
-  ship.add(gHull);
+  // Split hull and broken gunwales leave the central hold open at both ends.
+  const keel=new THREE.Mesh(new THREE.BoxGeometry(5.4,.3,15.8),woodWreckMat)
+  keel.position.y=-1.48;ship.add(keel)
+  const ribs=[]
+  for(const side of [-1,1]){
+    for(let i=0;i<9;i++){
+      const z=i*1.8-7.2
+      const rib=new THREE.BoxGeometry(.38,4.28,.32).rotateZ(-side*.21).translate(side*3.3,.38,z)
+      ribs.push(rib)
+    }
+    for(let j=0;j<6;j++)for(let i=0;i<4;i++){
+      if(side===1&&i===1&&j>1)continue
+      ribs.push(new THREE.BoxGeometry(.24,.58,3.99).rotateZ(-side*.21).translate(side*(3+j*.13),j*.62-1.23,i*4-6))
+    }
+  }
+  ship.add(new THREE.Mesh(mergeGeometries(ribs),woodWreckMat))
   const sternBase = new THREE.Mesh(new THREE.BoxGeometry(5.1, 2.5, 4.0), woodWreckMat);
-  sternBase.position.set(0, 1.6, -5.2);
+  sternBase.position.set(0, 3.5, -5.2);
   ship.add(sternBase);
   for (const wx of [-1.45, 0, 1.45]) {
     const win = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.9), warmLanternMat);
-    win.position.set(wx, 1.8, -7.25);
+    win.position.set(wx, 3.6, -7.25);
     win.rotation.y = Math.PI;
     ship.add(win);
   }
@@ -548,7 +413,7 @@ export function createReefWorld(
   const chestG = new THREE.Group();
   chestG.position.set(4.9, -1.2, 2.5);
   chestG.add(new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.1, 1.3), darkWreckMat));
-  const goldM = new THREE.Mesh(new THREE.SphereGeometry(0.75, 10, 8), crystalGoldMat);
+  const goldM = new THREE.Mesh(new THREE.SphereGeometry(0.75, 10, 8), reefGoldMat);
   goldM.scale.set(1.15, 0.45, 0.72);
   goldM.position.y = 0.56;
   chestG.add(goldM);
@@ -556,38 +421,37 @@ export function createReefWorld(
   const shipLight = new THREE.PointLight('#fbbf24', 82, 46, 1.28);
   shipLight.position.set(5.2, 3.6, 5.2);
   ship.add(shipLight);
+  ship.traverse(m=>{if(m instanceof THREE.Mesh){m.receiveShadow=true;m.castShadow=m.geometry.type==='BufferGeometry'||(m.geometry.type==='BoxGeometry'&&m.geometry.parameters.width>1.2);}});
   root.add(ship);
 
   // Hull OBB top cleanly below deck (shipY + 1.8 < deck shipY + 2.5) so even larger species rest smoothly!
-  colliders.addOBB('shipwreck-hull', shipX, shipY + 0.15, shipZ, 3.8, 1.65, 7.6, shipRotY, 'shipwreck');
+  for(const side of [-1,1]){
+    colliders.addOBB('ship-rail'+side,shipX+side*3.4*Math.cos(shipRotY),shipY+2,shipZ-side*3.4*Math.sin(shipRotY),.3,2,7.55,shipRotY,'shipwreck')
+  }
   colliders.addSurface({
     id: 'shipwreck-deck',
     kind: 'shipwreck',
     x: shipX,
     z: shipZ,
-    halfW: 3.1,
-    halfD: 6.2,
+    halfW: 2.7,
+    halfD: 7.6,
     rotY: shipRotY,
-    getSurfaceY: () => shipY + 2.5,
+    getSurfaceY: () => shipY + .48,
   });
 
-  // 5c. Crystal Trophy Alcove backdrop (58, -42)
-  const achY = seabedHeight(58, -42);
-  const crystalGroup = new THREE.Group();
-  crystalGroup.position.set(58, achY, -42);
-  for (let i = 0; i < 9; i++) {
-    const a = -Math.PI * 0.42 + (i / 8) * Math.PI * 0.84;
-    const rad = 22.0 + (i % 2) * 3.5;
-    const h = 5.8 + (i % 3) * 2.8;
-    const sp = new THREE.Mesh(new THREE.OctahedronGeometry(1.5, 0), i % 2 === 0 ? crystalGoldMat : crystalCyanMat);
-    sp.position.set(Math.cos(a) * rad, h * 0.48, Math.sin(a) * rad);
-    sp.scale.set(0.92, h * 0.48, 0.92);
-    crystalGroup.add(sp);
+  // Coral shelves framing the starting route leave a swimming lane in the middle.
+  const compass=new THREE.Group();
+  compass.position.set(58,seabedHeight(58,-42)+5,-42);
+  for(const tilt of [0,.85,1.57]){
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(4,.14,10,72),brassMat);
+    ring.rotation.y=tilt; compass.add(ring);
   }
-  const achLight = new THREE.PointLight('#fbbf24', 72, 46, 1.3);
-  achLight.position.set(0, 7.5, 0);
-  crystalGroup.add(achLight);
-  root.add(crystalGroup);
+  for(let i=0;i<24;i++){
+    const a=i*Math.PI/12;
+    const tick=new THREE.Mesh(new THREE.BoxGeometry(.12,i%6?.36:1,.18),brassMat);
+    tick.rotation.z=-a;tick.position.set(3.84*Math.sin(a),3.84*Math.cos(a),0);compass.add(tick);
+  }
+  root.add(compass);
 
   // 5d. Ancient Marble Library Ruins (72, 46) — flat open seabed well clear of island cliff!
   const eduY = seabedHeight(72, 46);
@@ -629,7 +493,7 @@ export function createReefWorld(
     const vent = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 2.7, h, 8), ventMat);
     vent.position.set(Math.cos(a) * rad, h / 2, Math.sin(a) * rad);
     ventGroup.add(vent);
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.76, 8, 8), crystalCyanMat);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.76, 8, 8), reefCyanMat);
     cap.position.set(Math.cos(a) * rad, h + 0.15, Math.sin(a) * rad);
     ventGroup.add(cap);
     colliders.addCylinder(`vent-${i}`, Math.cos(a) * rad, -104 + Math.sin(a) * rad, trenchY, trenchY + h, 2.1, 'vent');
@@ -641,21 +505,22 @@ export function createReefWorld(
 
   // ── 6. Volumetric Sunbeam God-Rays (No ugly floating rings/dots!) ──
   const godRayMat = createGodRayMaterial();
-  const rayGeo = new THREE.PlaneGeometry(16, 42);
+  const rayGeo = new THREE.PlaneGeometry(17, 22);
   const sunTilt = Math.atan2(SUN_DIRECTION.x, SUN_DIRECTION.y) * 0.48;
   const rayPositions: [number, number, number][] = [
-    [-6, -15, -8], [2, -16, -30], [-48, -16, -34], [48, -16, -36],
+    [-4, -8, -22], [0, -8, -37], [-48, -16, -34], [48, -16, -36],
     [-58, -17, 26], [68, -17, 42], [-6, -13, 56], [18, -14, -14], [-22, -16, -16],
   ];
   rayPositions.forEach(([rx, ry, rz], i) => {
     const ray = new THREE.Mesh(rayGeo, godRayMat);
     ray.position.set(rx, ry, rz);
-    ray.rotation.z = sunTilt;
+    ray.rotation.z = sunTilt*.71;
     ray.rotation.y = (i / rayPositions.length) * Math.PI * 0.85;
+    ray.renderOrder=4;
     root.add(ray);
   });
 
-  // ── 7. Collectible Koin Samudra (gleaming metallic embossed coins — strictly underwater & clear of crystals!) ──
+  // ── 7. Collectible Koin Samudra (gleaming metallic embossed coins — strictly underwater & clear of reefs!) ──
   const coins: OceanCoin[] = [];
   const coinBodyGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.12, 18);
   coinBodyGeo.rotateX(Math.PI / 2);
@@ -676,6 +541,7 @@ export function createReefWorld(
     if (fl > -2.8) return; // NEVER spawn coins inside dry beach sand!
     const safeY = Math.max(fl + 2.4, Math.min(-2.2, cy));
     const m = new THREE.Mesh(coinGeo, coinMat);
+    m.scale.setScalar(.48);
     m.position.set(cx, safeY, cz);
     root.add(m);
     coins.push({ id: coins.length, mesh: m, position: new THREE.Vector3(cx, safeY, cz), collected: false, value, phase: rand() * Math.PI * 2 });
@@ -695,7 +561,7 @@ export function createReefWorld(
     [54, -36, 102, -88], // trail leading straight into Sea Cave mouth!
   ];
   for (const [x1, z1, x2, z2] of trails) {
-    for (let s = 1; s <= 7; s++) {
+    for (let s = 1; s <= 7; s+=3) {
       const t = s / 8;
       const x = x1 + (x2 - x1) * t + Math.sin(t * Math.PI * 2) * 3.5;
       const z = z1 + (z2 - z1) * t;
@@ -703,26 +569,26 @@ export function createReefWorld(
       coinAdd(x, y, z, 20);
     }
   }
-  // Abundant Sea Cave treasure coins (+35 XP each!), spaced cleanly off crystal spires & treasure mound!
-  const crystalPositions: [number, number][] = [];
+  // Abundant Sea Cave treasure coins (+35 XP each!), spaced cleanly off reef spires & treasure mound!
+  const reefPositions: [number, number][] = [];
   const caveTunAng = Math.atan2(-92 - CAVE_CENTER.z, 108 - CAVE_CENTER.x);
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * Math.PI * 2;
     const r = 10 + (i % 3) * 4.5;
     if (Math.abs(a - caveTunAng) < 0.52) continue;
-    crystalPositions.push([CAVE_CENTER.x + Math.cos(a) * r, CAVE_CENTER.z + Math.sin(a) * r]);
+    reefPositions.push([CAVE_CENTER.x + Math.cos(a) * r, CAVE_CENTER.z + Math.sin(a) * r]);
   }
-  for (let c = 0; c < 18; c++) {
+  for (let c = 0; c < 5; c++) {
     const a = (c / 18) * Math.PI * 2 + 0.19;
     const r = c % 2 === 0 ? 7.4 : 12.6;
     const cx = CAVE_CENTER.x + Math.cos(a) * r;
     const cz = CAVE_CENTER.z + Math.sin(a) * r;
     if (Math.hypot(cx - (CAVE_CENTER.x + 3), cz - (CAVE_CENTER.z - 3)) < 5.4) continue;
-    if (crystalPositions.some(([kx, kz]) => Math.hypot(cx - kx, cz - kz) < 3.6)) continue;
+    if (reefPositions.some(([kx, kz]) => Math.hypot(cx - kx, cz - kz) < 3.6)) continue;
     coinAdd(cx, CAVE_FLOOR_Y + 3.0 + (c % 2) * 1.4, cz, 35);
   }
   // Deep trench bonus coins (+40 XP each!)
-  for (let d = 0; d < 12; d++) {
+  for (let d = 0; d < 4; d++) {
     const a = (d / 12) * Math.PI * 2;
     const r = 10 + (d % 2) * 8;
     coinAdd(Math.cos(a) * r, seabedHeight(Math.cos(a) * r, -104 + Math.sin(a) * r) + 4.2, -104 + Math.sin(a) * r, 40);
@@ -758,11 +624,13 @@ export function createReefWorld(
   snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
   const snowMat = new THREE.PointsMaterial({ map: textures.glowSprite, size: 0.36, color: '#bae6fd', transparent: true, opacity: 0.42, depthWrite: false });
   const snow = new THREE.Points(snowGeo, snowMat);
-  root.add(snow);
+  snow.name="Marine snow";root.add(snow);
+  for(const m of root.children)if(m instanceof THREE.InstancedMesh)m.computeBoundingSphere();
 
   return {
     root,
     seabedMat,
+    garden,
     kelpMat,
     seagrassMat,
     seaFanMat,
@@ -811,12 +679,14 @@ export function createReefWorld(
       snow.rotation.y = Math.sin(time * 0.04) * 0.06;
     },
     dispose() {
+      garden.dispose();
+      seabedMat.uniforms.uAtlas.value.dispose();
       const geos = new Set<THREE.BufferGeometry>();
       root.traverse((o) => {
         if (o instanceof THREE.Mesh || o instanceof THREE.Points) geos.add(o.geometry);
       });
       geos.forEach((g) => g.dispose());
-      for (const m of [seabedMat, kelpMat, seagrassMat, seaFanMat, godRayMat, rockMat, brainMat, stagMat, plateMat, starMat, stoneMat, woodWreckMat, darkWreckMat, sailWreckMat, brassMat, crystalCyanMat, crystalGoldMat, warmLanternMat, ventMat, coinMat, bubbleMat, snowMat]) {
+      for (const m of [seabedMat, kelpMat, seagrassMat, seaFanMat, godRayMat, rockMat, starMat, stoneMat, woodWreckMat, darkWreckMat, sailWreckMat, brassMat, reefCyanMat, reefGoldMat, warmLanternMat, ventMat, coinMat, bubbleMat, snowMat]) {
         m.dispose();
       }
     },

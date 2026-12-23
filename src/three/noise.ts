@@ -62,17 +62,17 @@ function gaussEllipse(x: number, z: number, cx: number, cz: number, rx: number, 
 }
 
 // Vast open ocean & hidden Sea Cave coordinates (cave sits cleanly INSIDE calm sea, 13m+ clear of storm wall!)
-export const WORLD_RADIUS = 250;
-export const VORTEX_START_RADIUS = 212;
-export const VORTEX_CAPTURE_RADIUS = 228;
-export const TERRAIN_SIZE = 620;
+export const WORLD_RADIUS = 1100;
+export const VORTEX_START_RADIUS = 1040;
+export const VORTEX_CAPTURE_RADIUS = 1064;
+export const TERRAIN_SIZE = 2304;
 
 export const CAVE_CENTER = { x: 132, y: -18, z: -108 };
 export const CAVE_RADIUS = 28;
 export const CAVE_ENTRANCE = { x: 108, y: -20.0, z: -92 }; // centered cleanly through rock tunnel arches!
 export const CAVE_MOUTH_OUTER = { x: 96, y: -19.5, z: -84 }; // open lagoon waypoint aligned with tunnel center
 export const CAVE_FLOOR_Y = -28;
-export const CAVE_CEILING_Y = -2.5;
+export const CAVE_CEILING_Y = 6;
 
 export interface WeatherWaveParams {
   waveAmp: number;
@@ -105,11 +105,11 @@ export function waveHeightAt(x: number, z: number, time: number, weather?: Weath
   const windProj = x * wx + z * wz;
   const crossProj = -x * wz + z * wx;
 
-  const w1 = Math.sin(x * 0.11 + p * 1.15) * Math.cos(z * 0.095 + p * 0.92) * 0.30 * amp;
+  const w1 = Math.sin(x * 0.11 + p * 1.15) * Math.cos(z * 0.095 + p * 0.92) * 0.3 * amp;
   const w2 = Math.sin(windProj * 0.16 - p * 1.65 + crossProj * 0.06) * (0.14 + chop * 0.16) * amp;
   const w3 = Math.cos(x * 0.24 + z * 0.21 - p * 1.95) * (0.04 + chop * 0.06) * amp;
   const r = Math.hypot(x, z);
-  const stormBoost = r > 195 ? Math.min(0.95, ((r - 195) / 48) * 0.85) : 0;
+  const stormBoost = 3.65 * smoothstep(Math.min(1, Math.max(0, (r - 988) / 70)));
   const stormWave = stormBoost > 0 ? Math.sin(r * 0.14 - p * 3.0 + Math.atan2(z, x) * 3) * stormBoost : 0;
   // Slightly sharpen crests when chop is high while keeping rolling wave slopes smooth!
   const raw = w1 + w2 + w3;
@@ -117,17 +117,24 @@ export function waveHeightAt(x: number, z: number, time: number, weather?: Weath
   return raw + crestSharpen + stormWave;
 }
 
+export const rooms = [
+  [132, -108, 30],
+  [182, -108, 34],
+  [182, -165, 38],
+  [239, -108, 37],
+];
 export function isInsideCave(x: number, z: number): boolean {
-  const dx = x - CAVE_CENTER.x;
-  const dz = z - CAVE_CENTER.z;
-  return Math.hypot(dx, dz) < CAVE_RADIUS - 1.5;
+  return rooms.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r);
 }
 
 export function isInsideCaveTunnel(x: number, z: number): boolean {
   // Smooth corridor from lagoon mouth (94, -83) -> cave center (132, -108)
-  const ax = 94, az = -83;
-  const bx = CAVE_CENTER.x, bz = CAVE_CENTER.z;
-  const abx = bx - ax, abz = bz - az;
+  const ax = 94,
+    az = -83;
+  const bx = CAVE_CENTER.x,
+    bz = CAVE_CENTER.z;
+  const abx = bx - ax,
+    abz = bz - az;
   const lenSq = abx * abx + abz * abz;
   const t = Math.max(0, Math.min(1, ((x - ax) * abx + (z - az) * abz) / lenSq));
   const px = ax + abx * t;
@@ -141,6 +148,27 @@ export function isInsideCaveTunnel(x: number, z: number): boolean {
  * Surface water sits around y = 0.
  */
 export function seabedHeight(x: number, z: number): number {
+  const radius = Math.hypot(x, z);
+  if (radius > 150) {
+    const shelf = smoothstep(Math.min(1, (radius - 150) / 135));
+    const trench = smoothstep(Math.max(0, Math.min(1, (radius - 355) / 285)));
+    const vortex = smoothstep(Math.min(1, Math.max(0, (radius - VORTEX_START_RADIUS + 12) / 52)));
+    const outer = -17 - shelf * 47 - trench * 116 + fbm2D(x * 0.009, z * 0.009, 3) * (5 + trench * 29) - 24 * vortex;
+    // A sandy trough keeps the 24 m skeleton supported across tile boundaries.
+    if (radius > 326) {
+      const basin=Math.hypot(x*.95,(z+660)*.65)
+      if(basin>=24)return outer
+      const amount=1-smoothstep(Math.min(1,Math.max(0,(basin-12)/12)))
+      return outer+amount*(-187+.12*Math.sin(z*.44)*Math.cos(x*.68)-outer)
+    }
+    const fromCave = Math.min(...rooms.map(([cx, cz, r]) => Math.hypot(x - cx, z - cz) - r));
+    const blend = smoothstep(Math.min(1, (radius - 150) / 45)) * smoothstep(Math.min(1, Math.max(0, fromCave / 27)));
+    if (blend === 1) return outer;
+    return lagoonFloor(x, z) * (1 - blend) + outer * blend;
+  }
+  return lagoonFloor(x, z);
+}
+function lagoonFloor(x: number, z: number) {
   // Base gentle undulating lagoon seabed
   let h = -14.8 + fbm2D(x * 0.015, z * 0.015, 4) * 5.2 + fbm2D(x * 0.055, z * 0.055, 2) * 1.1;
 
@@ -161,6 +189,7 @@ export function seabedHeight(x: number, z: number): number {
   const dropClear = gauss(x, z, -3.5, 0, 10.5);
   h -= dropClear * 2.2;
 
+  h = smax(h, 4.1 - 0.007 * (x - 44) ** 2 - 0.0047 * (z - 24) ** 2 + coastNoise * 0.2, 1.8);
   // ── 2. Biome Basins ──
   // Profile coral arch terrace (-2, -28): submerged nicely around y=-12.5 so full arch stays underwater!
   const profFlat = gauss(x, z, -2, -28, 15);
@@ -169,7 +198,7 @@ export function seabedHeight(x: number, z: number): number {
   // Sunken Galleon Shipyard amphitheater (-58, -38)
   h += gauss(x, z, -58, -38, 22) * -3.2;
 
-  // Crystal Trophy Alcove (58, -42)
+  // Astrolabe (58, -42)
   h += gauss(x, z, 58, -42, 20) * -2.2;
 
   // Giant Kelp Sanctuary valley (-66, 30)
@@ -195,11 +224,7 @@ export function seabedHeight(x: number, z: number): number {
 
   // ── 4. Hidden Underwater Sea Cave Floor (132, -108) & approach tunnel ──
   if (isInsideCave(x, z) || isInsideCaveTunnel(x, z)) {
-    const caveBlend = gauss(x, z, CAVE_CENTER.x, CAVE_CENTER.z, 25);
-    const tunBlend = isInsideCaveTunnel(x, z) ? 0.92 : 0;
-    const blend = Math.max(caveBlend, tunBlend);
-    const targetFloor = CAVE_FLOOR_Y + fbm2D(x * 0.08, z * 0.08, 2) * 1.2;
-    h = h * (1 - blend) + targetFloor * blend;
+    h = CAVE_FLOOR_Y + fbm2D(x * 0.08, z * 0.08, 2) * 1.2;
   } else {
     // Sea-cliff rock island rising dramatically around the hidden cave exterior
     const cliffRing = Math.abs(Math.hypot(x - CAVE_CENTER.x, z - CAVE_CENTER.z) - 34);
@@ -209,11 +234,10 @@ export function seabedHeight(x: number, z: number): number {
     }
   }
 
-  // ── 5. Outer Maelstrom Vortex Depression (drops dramatically around the edge!) ──
-  const dist = Math.hypot(x, z);
-  if (dist > VORTEX_START_RADIUS - 12 && !isInsideCave(x, z) && !isInsideCaveTunnel(x, z)) {
-    const t = Math.min(1, (dist - (VORTEX_START_RADIUS - 12)) / 52);
-    h -= t * t * 24.0;
+  const clearing=Math.hypot(x+24,z+50)
+  if(clearing<15){
+    const weight=1-smoothstep(Math.max(0,(clearing-6)/9))
+    h+=weight*(-10.8+.12*Math.cos(.84*z)+.09*Math.sin(x*.9)-h)
   }
 
   // Soft ceiling lets coastal sea-stacks keep natural craggy peaks instead of flat mesa tops!

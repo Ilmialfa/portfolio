@@ -86,38 +86,21 @@ function createWoodPlankTexture(): THREE.CanvasTexture {
 }
 
 function createDriftwoodBoardTexture(): THREE.CanvasTexture {
-  const [canvas, ctx] = makeCanvas(512, 512);
-  const grad = ctx.createLinearGradient(0, 0, 512, 512);
-  grad.addColorStop(0, '#5e4028');
-  grad.addColorStop(0.5, '#4b311e');
-  grad.addColorStop(1, '#362112');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 512, 512);
-
-  for (let i = 0; i < 6; i++) {
-    const y0 = i * (512 / 6);
-    ctx.fillStyle = 'rgba(20, 10, 4, 0.45)';
-    ctx.fillRect(0, y0, 512, 4);
-    for (let g = 0; g < 18; g++) {
-      const gy = y0 + 8 + ((g * 13 + i * 7) % 72);
-      ctx.strokeStyle = g % 2 === 0 ? 'rgba(22, 12, 5, 0.25)' : 'rgba(182, 134, 88, 0.14)';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(0, gy);
-      ctx.bezierCurveTo(170, gy + 6, 340, gy - 6, 512, gy + 2);
-      ctx.stroke();
-    }
+  const [canvas,ctx]=makeCanvas(1024,512);
+  const pixels=ctx.createImageData(1024,512);
+  const data=pixels.data;
+  for(let y=0;y<512;y++)for(let x=0;x<1024;x++){
+    const k=(y*1024+x)*4;
+    const u=x*.009,v=y*.074;
+    const knot=Math.exp(-((x-130-(Math.floor(y/85)%2)*730)**2/8700+((y%85)-34)**2/310));
+    const n=v+.25*Math.sin(u+v)+.92*knot+.15*Math.cos(u*.47+v*.81);
+    const grain=Math.sin(n*13)*5+Math.sin(n*7.4)*7+Math.sin(n*3.1)*9+Math.sin(n*45+Math.sin(u))*4;
+    const line=(y*6/512)%1;
+    const light=grain+Math.sin(v*.45)*10+(line<.035?-40:line>.955?24:0)-knot*29;
+    data[k]=181+light;data[k+1]=102+light*.77;data[k+2]=46+light*.46;data[k+3]=255;
   }
-
-  // Soft mossy/sea-salt patina on bottom edges
-  const moss = ctx.createLinearGradient(0, 380, 0, 512);
-  moss.addColorStop(0, 'rgba(34, 84, 72, 0)');
-  moss.addColorStop(1, 'rgba(34, 84, 72, 0.32)');
-  ctx.fillStyle = moss;
-  ctx.fillRect(0, 380, 512, 132);
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  ctx.putImageData(pixels,0,0);
+  const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;
   return tex;
 }
 
@@ -168,15 +151,17 @@ function createCatFurTexture(): THREE.CanvasTexture {
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 256, 256);
 
-  ctx.fillStyle = 'rgba(154, 52, 18, 0.52)';
-  for (let i = 0; i < 9; i++) {
-    const y = i * 30;
+  ctx.fillStyle = 'rgba(148, 57, 21, .38)';
+  for (let i=0; i<6; i++) {
+    const y = 21+i*41, d=9*Math.sin(i*7.2);
     ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.bezierCurveTo(64, y + 14, 192, y - 10, 256, y + 8);
-    ctx.lineTo(256, y + 20);
-    ctx.bezierCurveTo(192, y + 2, 64, y + 24, 0, y + 12);
-    ctx.closePath();
+    ctx.moveTo(0,y);
+    ctx.bezierCurveTo(78,y-16,89,y+18+d,146,y-7);
+    ctx.bezierCurveTo(93,y+40+d,68,y-2,0,y+12);
+    ctx.closePath();ctx.fill();
+    ctx.beginPath();ctx.moveTo(256,y);
+    ctx.quadraticCurveTo(224,y-7,191,y+20+d);
+    ctx.quadraticCurveTo(234,y+7,256,y+12);
     ctx.fill();
   }
 
@@ -201,7 +186,7 @@ function createCatFurTexture(): THREE.CanvasTexture {
 function createFishScaleTexture(palette: FishPalette): THREE.CanvasTexture {
   const [canvas, ctx] = makeCanvas(512, 256);
   const colors: Record<FishPalette, [string, string, string, string]> = {
-    orange: ['#ea580c', '#fb923c', '#fde047', '#ffffff'],
+    orange: ['#b92e07', '#f75b06', '#ff8d22', '#fff6eb'],
     coral: ['#be123c', '#fb7185', '#fdba74', '#fff1f2'],
     gold: ['#b45309', '#f59e0b', '#fef08a', '#fef9c3'],
     cyan: ['#0369a1', '#22d3ee', '#67e8f9', '#ecfeff'],
@@ -212,39 +197,37 @@ function createFishScaleTexture(palette: FishPalette): THREE.CanvasTexture {
   grad.addColorStop(0.0, dark);
   grad.addColorStop(0.35, main);
   grad.addColorStop(0.75, highlight);
-  grad.addColorStop(1.0, stripe);
+  grad.addColorStop(1.0, '#ffc979');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 512, 256);
 
   const drawBand = (cx: number, width: number) => {
     ctx.save();
     ctx.beginPath();
-    ctx.moveTo(cx - width * 0.5, 0);
-    ctx.quadraticCurveTo(cx + width * 0.25, 128, cx - width * 0.4, 256);
-    ctx.lineTo(cx + width * 0.6, 256);
-    ctx.quadraticCurveTo(cx + width * 1.15, 128, cx + width * 0.5, 0);
-    ctx.closePath();
-    ctx.fillStyle = stripe;
-    ctx.fill();
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
-    ctx.stroke();
-    ctx.restore();
+    const l=cx-width*.5,r=cx+width*.5,b=cx>220&&cx<370?32:8;
+    ctx.moveTo(l,0);
+    ctx.bezierCurveTo(l-16,55,l+8,67,l-b,110);
+    ctx.bezierCurveTo(l-b-16,166,l+4,139,l+7,256);
+    ctx.lineTo(r+6,256);
+    ctx.bezierCurveTo(r+10,139,r-24,153,r-7,84);
+    ctx.quadraticCurveTo(r,40,r,0);
+    ctx.closePath();ctx.fillStyle=stripe;
+    ctx.lineWidth=21;ctx.strokeStyle='#191826';ctx.stroke();ctx.fill();ctx.restore();
   };
+  drawBand(137,51);
+  drawBand(302,66);
+  drawBand(453,35);
 
-  drawBand(150, 42);
-  drawBand(315, 52);
-
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
-  ctx.lineWidth = 1.6;
-  const stepX = 24;
-  const stepY = 20;
-  for (let row = 0; row < 14; row++) {
-    for (let col = 0; col < 24; col++) {
+  ctx.strokeStyle = 'rgba(255, 240, 190, 0.16)';
+  ctx.lineWidth = 1.05;
+  const stepX = 11;
+  const stepY = 10;
+  for (let row = 0; row < 26; row++) {
+    for (let col = 0; col < 48; col++) {
       const cx = col * stepX + (row % 2 === 0 ? 0 : stepX * 0.5);
       const cy = row * stepY;
       ctx.beginPath();
-      ctx.arc(cx, cy, 11, -Math.PI * 0.4, Math.PI * 0.4);
+      ctx.arc(cx, cy, 5.5, -Math.PI * 0.4, Math.PI * 0.4);
       ctx.stroke();
     }
   }
@@ -367,22 +350,16 @@ function createFishFinTexture(): THREE.CanvasTexture {
   const [canvas, ctx] = makeCanvas(256, 256);
   ctx.clearRect(0, 0, 256, 256);
   const grad = ctx.createLinearGradient(0, 0, 256, 0);
-  grad.addColorStop(0.0, 'rgba(255, 255, 255, 0.96)');
-  grad.addColorStop(0.62, 'rgba(255, 248, 232, 0.86)');
-  grad.addColorStop(0.86, 'rgba(255, 232, 200, 0.62)');
-  grad.addColorStop(0.95, 'rgba(30, 41, 59, 0.42)');
-  grad.addColorStop(1.0, 'rgba(255, 255, 255, 0.22)');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 256, 256);
-
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
-  ctx.lineWidth = 2.4;
-  for (let i = 0; i < 16; i++) {
-    const endY = (i / 15) * 256;
-    ctx.beginPath();
-    ctx.moveTo(0, 128 + (endY - 128) * 0.22);
-    ctx.quadraticCurveTo(130, 128 + (endY - 128) * 0.68, 256, endY);
-    ctx.stroke();
+  grad.addColorStop(0,'#deaa7e');grad.addColorStop(.54,'#ffefe4');
+  grad.addColorStop(.75,'#ffe8c3');grad.addColorStop(.775,'#251832');
+  grad.addColorStop(.93,'#120c1c');grad.addColorStop(.95,'#fff6d2');
+  grad.addColorStop(1,'#fff9f0');ctx.fillStyle=grad;ctx.fillRect(0,0,256,256);
+  for (let i=0;i<20;i++){
+    const y=i*13;
+    ctx.strokeStyle='rgba(66,24,13,.34)';ctx.lineWidth=2.8;
+    ctx.beginPath();ctx.moveTo(0,y);ctx.quadraticCurveTo(124,y+6,255,y);ctx.stroke();
+    ctx.strokeStyle='rgba(255,240,190,.28)';ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(0,y+2.5);ctx.quadraticCurveTo(124,y+9,255,y+2.5);ctx.stroke();
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;

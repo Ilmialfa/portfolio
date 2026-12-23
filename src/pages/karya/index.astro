@@ -1,0 +1,23 @@
+---
+import Journal from '../../layouts/Journal.astro';
+import {projects} from '../../data/portfolio.json';
+---
+<Journal title="Karya pilihan">
+<p class="eyebrow">Portofolio / Teknologi</p><h1>Karya Ilmi</h1>
+<form hidden role="search"><input type="search" placeholder="Cari judul, bidang, atau teknologi" aria-label="Cari karya" /><output aria-live="polite"></output></form>
+{[true,false].map(featured=><section><h2>{featured?'Pilihan':'Karya lainnya'}</h2><div class="catalogue">{projects.filter(p=>!!p.featured===featured).map(p=><article><h3><a href={'/karya/'+p.id+'/'}>{p.title} ↗</a></h3><small>{p.year} · {p.category}</small><p>{p.summary}</p><small>{p.tech.join(' · ')}</small></article>)}</div></section>)}</Journal>
+<script>
+ const form=document.querySelector('form')!, input=form.querySelector('input')!, result=form.querySelector('output')!
+ form.hidden=false
+ function filter(){
+  const q=input.value.trim().toLowerCase()
+  let n=0
+  document.querySelectorAll('article').forEach(a=>{a.hidden=!a.textContent?.toLowerCase().includes(q);if(!a.hidden)n++})
+  document.querySelectorAll('section').forEach(s=>s.hidden=!s.querySelector('article:not([hidden])'))
+  result.textContent=n?'  '+n+' karya':' Tidak ada hasil. Coba kata lain.'
+  const url=new URL(location.href);if(q)url.searchParams.set('q',q);else url.searchParams.delete('q')
+  history.replaceState(null,'',url)
+ }
+ input.value=new URL(location.href).searchParams.get('q')||''
+ form.addEventListener('submit',e=>{e.preventDefault();filter()});input.addEventListener('input',filter);filter()
+</script>

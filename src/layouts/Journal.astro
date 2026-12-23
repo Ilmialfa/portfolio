@@ -1,0 +1,26 @@
+---
+import BaseLayout from './BaseLayout.astro';
+import {profile} from '../data/portfolio.json';
+import '../styles/journal.css';
+const {title,description,lang='id'}=Astro.props;
+const english=lang==='en';
+---
+<BaseLayout lang={lang} title={title+' · '+profile.name} description={description || profile.tagline}>
+ <div class="logbook">
+  <header><a class="home" href="/">← &nbsp; {english?'Ilmi’s pier':'Dermaga Ilmi'}</a>
+   <nav aria-label="Portfolio"><a href="/cv/">CV</a><a href="/karya/">{english?'Projects':'Karya'}</a><a href="/publikasi/">{english?'Research':'Publikasi'}</a><a href={'mailto:'+profile.email}>{english?'Contact':'Kontak'} ↗</a>{!english&&<a href="/en/" hreflang="en">English</a>}</nav>
+  </header>
+  <main><slot/></main>
+  <footer><b>{profile.name}</b><a href={'mailto:'+profile.email}>{profile.email} ↗</a></footer>
+ </div>
+</BaseLayout>
+<script>
+ const system=window.matchMedia('(prefers-color-scheme:dark)')
+ function updateTheme(){
+  let choice='1'
+  try{choice=localStorage.getItem('cabin.theme')||choice}catch{}
+  document.documentElement.dataset.cabin=(choice==='2'||choice==='0'&&system.matches)?'night':'day'
+ }
+ system.addEventListener('change',updateTheme)
+ updateTheme()
+</script>

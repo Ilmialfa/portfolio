@@ -1,0 +1,15 @@
+---
+import Journal from '../../layouts/Journal.astro';
+import {publications} from '../../data/portfolio.json';
+import {sanitizeUrl as safe} from '../../lib/portfolioStore';
+export function getStaticPaths(){return publications.map(item=>({params:{id:item.id},props:{item}}))}
+const {item:p}=Astro.props;
+---
+<Journal title={p.title} description={p.description}><div class="note"><p class="eyebrow">{p.kind} · {p.year}</p><h1>{p.title}</h1><small>{p.venue}</small><p>{p.description}</p>
+<div class="links">{safe(p.url)&&<a class="cta" href={safe(p.url)}>Buka sumber ↗</a>}<a href="/publikasi/">Semua publikasi</a></div>
+<aside class="example"><h2>Rujukan</h2><p id="citation">{p.title}. {p.venue}, {p.year}. {safe(p.url)}</p><button id="copy" hidden>Salin rujukan</button></aside></div></Journal>
+<script>
+ const button=document.getElementById('copy')!
+ button.hidden=false
+ button.onclick=async()=>{try{await navigator.clipboard.writeText(document.getElementById('citation')!.innerText);button.textContent='Tersalin'}catch{button.textContent='Pilih teks di atas untuk menyalin'}}
+</script>

@@ -1,11 +1,14 @@
 import * as THREE from 'three';
 import type { FishPalette, FishSpeciesId } from '../../lib/types';
-import { FISH_SPECIES } from '../../lib/portfolioStore';
+import { causticGLSL } from '../reefLight';
 import type { ProceduralTexturePack } from '../textures';
 
 export type FishAnimMode = 'flop' | 'fall' | 'wake' | 'swim' | 'stun';
 
+export type Livery={primary:string;secondary:string;accent:string;pattern:'bars'|'dots'|'plain';glow:boolean;charm:boolean}
+const lengths={clownfish:.45,butterfly:.6,manta:4,turtle:1.8,dolphin:3.2,shark:2.5,orca:8,whale:25}
 export interface HeroFishController {
+  paint:(style:Livery|null)=>void;
   root: THREE.Group;
   eyeAnchor: THREE.Object3D;
   speciesId: FishSpeciesId;
@@ -16,7 +19,7 @@ export interface HeroFishController {
 }
 
 const FIN_ACCENT: Record<FishPalette, string> = {
-  orange: '#fb923c',
+  orange: '#ff700b',
   coral: '#fb7185',
   gold: '#f59e0b',
   cyan: '#22d3ee',
@@ -36,220 +39,116 @@ interface SpeciesRig {
   extraTextures?: THREE.Texture[];
 }
 
-function buildClownfishRig(textures: ProceduralTexturePack, palette: FishPalette): SpeciesRig {
-  const group = new THREE.Group();
-  const bodyPivot = new THREE.Group();
-  group.add(bodyPivot);
-
-  const bodyMat = new THREE.MeshStandardMaterial({
-    map: textures.fishScales[palette],
-    emissive: FIN_ACCENT[palette],
-    emissiveIntensity: 0.08,
-    roughness: 0.36,
-    metalness: 0.06,
+// Each section is [longitudinal position, half width, belly, back]. The snout,
+// shoulder and narrow caudal peduncle join one continuous, deformable skin.
+type Section=[number,number,number,number];
+function buildReefFish(textures:ProceduralTexturePack,palette:FishPalette,butterfly:boolean):SpeciesRig{
+  const group=new THREE.Group(),bodyPivot=new THREE.Group(),eyeAnchor=new THREE.Object3D();
+  group.add(bodyPivot);bodyPivot.add(eyeAnchor);eyeAnchor.position.set(0,.09,-.96);
+  const bodyMat=new THREE.MeshStandardMaterial({
+    map:butterfly?textures.butterflyBody:textures.fishScales[palette],
+    roughness:.41,metalness:.035
   });
-  const finMat = new THREE.MeshStandardMaterial({
-    color: FIN_ACCENT[palette],
-    map: textures.fishFin,
-    emissive: FIN_ACCENT[palette],
-    emissiveIntensity: 0.14,
-    roughness: 0.34,
-    transparent: true,
-    opacity: 0.9,
-    side: THREE.DoubleSide,
-    depthWrite: false,
+  const finMat=new THREE.MeshStandardMaterial({color:butterfly?'#ffc41b':FIN_ACCENT[palette],
+    map:textures.fishFin,roughness:.46,side:THREE.DoubleSide,shadowSide:THREE.DoubleSide});
+  const pupilMat=new THREE.MeshStandardMaterial({color:'#050918',roughness:.18});
+  const irisMat=new THREE.MeshStandardMaterial({color:'#f99a28',metalness:.37,roughness:.19});
+  const glintMat=new THREE.MeshBasicMaterial({color:'#f5ffff'});
+  const sections:Section[]=butterfly?[
+    [-.96,.004,-.092,-.076],[-.923,.059,-.128,-.025],[-.79,.083,-.155,.015],[-.69,.111,-.242,.154],
+    [-.52,.159,-.396,.353],[-.30,.185,-.49,.481],[-.01,.171,-.49,.513],
+    [.22,.147,-.388,.438],[.42,.094,-.204,.276],[.58,.061,-.086,.093],[.72,.026,-.082,.075],[.765,.002,-.01,.01]
+  ]:[
+    [-.915,.004,-.06,-.041],[-.888,.079,-.099,.004],[-.83,.129,-.151,.09],
+    [-.738,.175,-.222,.198],[-.596,.218,-.296,.302],[-.41,.242,-.338,.369],
+    [-.192,.236,-.34,.394],[.026,.206,-.303,.363],[.232,.149,-.231,.286],
+    [.412,.10,-.152,.178],[.555,.074,-.105,.115],[.681,.052,-.11,.094],[.741,.005,-.012,.012]
+  ];
+  const pos:number[]=[],uv:number[]=[],idx:number[]=[];
+  const smooth=(k:number,t:number,c:number)=>{
+    const a=sections[Math.max(0,k-1)][c],b=sections[k][c],d=sections[k+1][c],e=sections[Math.min(sections.length-1,k+2)][c];
+    return b+.5*t*(d-a+t*(2*a-5*b+4*d-e+t*(3*(b-d)+e-a)));
+  };
+  const n=36,m=(sections.length-1)*5;
+  for(let i=0;i<=m;i++){
+    const k=Math.min(sections.length-2,Math.floor(i/5)),t=i*.2-k;
+    const z=smooth(k,t,0),w=smooth(k,t,1),lo=smooth(k,t,2),hi=smooth(k,t,3);
+    for(let j=0;j<n;j++){
+      const a=j*Math.PI*2/n;
+      pos.push(w*Math.cos(a),lo+(hi-lo)*(.5+.5*Math.sin(a)),z);
+      uv.push((z-sections[0][0])/(sections[sections.length-1][0]-sections[0][0]),.5+.5*Math.sin(a));
+      if(i>0){
+        const h=(i-1)*n+j,l=(i-1)*n+(j+1)%n;
+        idx.push(h,l,h+n,l,l+n,h+n);
+      }
+    }
+  }
+  const geometry=(v:number[],u:number[],i:number[])=>{
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));
+    g.setAttribute('uv',new THREE.Float32BufferAttribute(u,2));g.setIndex(i);g.computeVertexNormals();
+    return g;
+  };
+  const skin=new THREE.Mesh(geometry(pos,uv,idx),bodyMat);
+  skin.castShadow=true;skin.receiveShadow=true;bodyPivot.add(skin);
+
+  // Fins are cambered membranes. Their rays spread from the root towards a rounded rim.
+  function fin(parent:THREE.Group,sample:(s:number,t:number)=>[number,number,number]){
+    const v:number[]=[],u:number[]=[],ix:number[]=[];
+    for(let i=0;i<=32;i++)for(let j=0;j<=9;j++){
+      const s=i/32,t=j/9;
+      v.push(...sample(s,t));u.push(t,s);
+      const k=i*10+j;
+      if(j&&i)ix.push(k-11,k-1,k,k-11,k,k-10);
+    }
+    const f=new THREE.Mesh(geometry(v,u,ix),finMat);f.castShadow=true;parent.add(f);
+  }
+  fin(bodyPivot,(s,t)=>{
+    const a=(s-.5)*2,h=butterfly?.325:.353;
+    const l=Math.sqrt(Math.max(0,1-a*a));
+    return [.025*Math.sin(3*s)*t, a*(.083*(1-t)+(h-.037*a*a)*t),.593+t*(.424+.142*l-(butterfly?.19*l:0))];
   });
-  const eyeWhiteMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.12 });
-  const pupilMat = new THREE.MeshStandardMaterial({ color: '#0b1120', roughness: 0.06 });
-  const lidMat = new THREE.MeshStandardMaterial({ color: FIN_ACCENT[palette], roughness: 0.4 });
-  const lipMat = new THREE.MeshStandardMaterial({ color: '#fde68a', roughness: 0.4 });
-
-  const torsoGeo = new THREE.SphereGeometry(0.46, 24, 18);
-  const tp = torsoGeo.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < tp.count; i++) {
-    const x = tp.getX(i), y = tp.getY(i), z = tp.getZ(i);
-    const tRear = THREE.MathUtils.clamp(z / 0.46, 0, 1);
-    const taper = 1.0 - tRear * tRear * 0.58;
-    tp.setXYZ(i, x * 0.68 * taper, y * 0.94 * (1.0 - tRear * 0.46), z * 1.66);
+  fin(bodyPivot,(s,t)=>{
+    const z=-.52+s*.99,base=butterfly?.436-.26*s*s:.283+.12*Math.sin(4.82*s)-.13*s;
+    const ridge=butterfly?.26+.65*Math.exp(-((s-.31)**2)*23):.191-.06*Math.exp(-((s-.54)**2)*134)+.067*s;
+    const h=ridge*Math.sin(Math.PI*s)**.44;
+    return [.021*Math.sin(6*s)*t,base+h*t,z+t*(butterfly?.69:.18)*Math.sin(s*2.36)];
+  });
+  fin(bodyPivot,(s,t)=>{
+    const r=Math.sin(Math.PI*s)**.62;
+    return [.018*t,-(butterfly?.38:.256)*(1-s*.83)-t*r*(butterfly?.319:.229),.035+.48*s+.17*t];
+  });
+  const wings:THREE.Group[]=[];
+  for(const side of [-1,1]){
+    const wing=new THREE.Group();wing.position.set(side*(butterfly?.16:.228),-.025,-.333);
+    wings.push(wing);bodyPivot.add(wing);
+    fin(wing,(s,t)=>{
+      const r=Math.sqrt(Math.max(0,1-(2*s-1)**2));
+      return [side*(.28*t+.057*Math.sin(t*3)),(s-.5)*(.118+.264*t)-t*.136,(.098+.216*r)*t];
+    });
+    fin(bodyPivot,(s,t)=>[side*(.072+.087*t),-(butterfly?.373:.269)-t*(.124+.068*Math.sin(Math.PI*s)),-.35+s*.18+.173*t]);
+    const cx=butterfly?.148:.174,cy=butterfly?.073:.077,cz=butterfly?-.568:-.675;
+    const orb=(r:number,offset:number,y:number,z:number,mat:THREE.Material)=>{
+      const o=new THREE.Mesh(new THREE.SphereGeometry(r,18,12),mat);
+      o.position.set(side*(cx+offset),cy+y,cz+z);o.scale.x=.48;bodyPivot.add(o);
+    };
+    orb(.084,.002,0,0,pupilMat);
+    orb(.073,.018,0,0,irisMat);
+    orb(.057,.031,0,-.006,pupilMat);
+    orb(.015,.058,.022,-.027,glintMat);
+    const mouth=butterfly?[[0,-.084,-.962],[.054,-.082,-.94],[.08,-.063,-.845]]:
+      [[0,-.051,-.916],[.081,-.053,-.89],[.143,-.028,-.815]];
+    const line=new THREE.CatmullRomCurve3(mouth.map(([x,y,z])=>new THREE.Vector3(side*x,y,z)));
+    bodyPivot.add(new THREE.Mesh(new THREE.TubeGeometry(line,10,.0075,5,false),pupilMat));
   }
-  torsoGeo.computeVertexNormals();
-  const torso = new THREE.Mesh(torsoGeo, bodyMat);
-  torso.castShadow = true;
-  bodyPivot.add(torso);
-
-  const snout = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 12), bodyMat);
-  snout.scale.set(0.86, 0.78, 1.05);
-  snout.position.set(0, -0.02, -0.58);
-  bodyPivot.add(snout);
-
-  const lip = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.024, 6, 14, Math.PI), lipMat);
-  lip.position.set(0, -0.1, -0.82);
-  lip.rotation.x = Math.PI * 0.88;
-  bodyPivot.add(lip);
-
-  const eyelids: THREE.Mesh[] = [];
-  for (const side of [-1, 1]) {
-    const eg = new THREE.Group();
-    eg.position.set(side * 0.22, 0.11, -0.5);
-    eg.rotation.y = side * 0.38;
-    eg.add(new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 10), eyeWhiteMat));
-    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 10), pupilMat);
-    pupil.position.set(side * 0.015, 0, -0.072);
-    eg.add(pupil);
-    const lid = new THREE.Mesh(new THREE.SphereGeometry(0.124, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), lidMat);
-    lid.rotation.x = -Math.PI * 0.52;
-    eg.add(lid);
-    eyelids.push(lid);
-    bodyPivot.add(eg);
-  }
-
-  const eyeAnchor = new THREE.Object3D();
-  eyeAnchor.position.set(0, 0.16, -0.82);
-  bodyPivot.add(eyeAnchor);
-
-  const dorsalShape = new THREE.Shape();
-  dorsalShape.moveTo(0, 0);
-  dorsalShape.quadraticCurveTo(0.28, 0.38, 0.55, 0.3);
-  dorsalShape.quadraticCurveTo(0.85, 0.34, 0.96, 0.08);
-  dorsalShape.lineTo(0.92, -0.02);
-  dorsalShape.lineTo(0, -0.02);
-  const dorsalGeo = new THREE.ExtrudeGeometry(dorsalShape, { depth: 0.022, bevelEnabled: false });
-  dorsalGeo.center();
-  const dorsal = new THREE.Mesh(dorsalGeo, finMat);
-  dorsal.rotation.y = -Math.PI / 2;
-  dorsal.position.set(0, 0.44, 0.02);
-  bodyPivot.add(dorsal);
-
-  const rearPivot = new THREE.Group();
-  rearPivot.position.set(0, 0, 0.52);
-  bodyPivot.add(rearPivot);
-  const rearMesh = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), finMat);
-  rearMesh.scale.set(0.54, 0.82, 1.15);
-  rearMesh.position.set(0, 0, 0.08);
-  rearPivot.add(rearMesh);
-
-  const tailPivot = new THREE.Group();
-  tailPivot.position.set(0, 0, 0.16);
-  rearPivot.add(tailPivot);
-  const tailShape = new THREE.Shape();
-  tailShape.moveTo(0, 0.13);
-  tailShape.quadraticCurveTo(0.32, 0.48, 0.66, 0.45);
-  tailShape.quadraticCurveTo(0.50, 0.0, 0.66, -0.45);
-  tailShape.quadraticCurveTo(0.32, -0.48, 0, -0.13);
-  tailShape.closePath();
-  const tailFin = new THREE.Mesh(new THREE.ExtrudeGeometry(tailShape, { depth: 0.016, bevelEnabled: false }), finMat);
-  tailFin.rotation.y = -Math.PI / 2;
-  tailPivot.add(tailFin);
-
-  const pecShape = new THREE.Shape();
-  pecShape.moveTo(0, 0);
-  pecShape.quadraticCurveTo(0.28, 0.22, 0.44, 0.05);
-  pecShape.quadraticCurveTo(0.3, -0.22, 0, -0.12);
-  pecShape.closePath();
-  const pecGeo = new THREE.ExtrudeGeometry(pecShape, { depth: 0.016, bevelEnabled: false });
-
-  const leftWing = new THREE.Group();
-  leftWing.position.set(-0.27, -0.06, -0.18);
-  const lp = new THREE.Mesh(pecGeo, finMat);
-  lp.rotation.set(0.25, Math.PI - 0.5, 0);
-  leftWing.add(lp);
-  const rightWing = new THREE.Group();
-  rightWing.position.set(0.27, -0.06, -0.18);
-  const rp = new THREE.Mesh(pecGeo, finMat);
-  rp.rotation.set(0.25, 0.5, 0);
-  rightWing.add(rp);
-  bodyPivot.add(leftWing, rightWing);
-
-  return { group, bodyPivot, eyeAnchor, tailPivot, rearPivot, leftWing, rightWing, eyelids, materials: [bodyMat, finMat, eyeWhiteMat, pupilMat, lidMat, lipMat] };
+  return {group,bodyPivot,eyeAnchor,leftWing:wings[0],rightWing:wings[1],materials:[bodyMat,finMat,pupilMat,irisMat,glintMat]};
 }
 
-function buildButterflyRig(textures: ProceduralTexturePack): SpeciesRig {
-  const group = new THREE.Group();
-  const bodyPivot = new THREE.Group();
-  group.add(bodyPivot);
-  const bodyMat = new THREE.MeshStandardMaterial({ map: textures.butterflyBody, roughness: 0.34, metalness: 0.06 });
-  const darkMat = new THREE.MeshStandardMaterial({ color: '#1e1b4b', roughness: 0.42 });
-  const finMat = new THREE.MeshStandardMaterial({ color: '#fde047', emissive: '#ca8a04', emissiveIntensity: 0.14, transparent: true, opacity: 0.88, side: THREE.DoubleSide });
-  const eyeWhiteMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.12 });
-  const eyeMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.08 });
-
-  // Sleek contoured diamond-oval butterflyfish body with UV-painted vertical stripes (zero blocky boxes!)
-  const bodyGeo = new THREE.SphereGeometry(0.56, 24, 18);
-  bodyGeo.rotateY(Math.PI / 2); // align stripe longitude vertically across flanks front-to-back!
-  const body = new THREE.Mesh(bodyGeo, bodyMat);
-  body.scale.set(0.36, 1.15, 1.38);
-  body.castShadow = true;
-  bodyPivot.add(body);
-
-  // Subtle curved pelvic fins underneath
-  const pelvicShape = new THREE.Shape();
-  pelvicShape.moveTo(0, 0);
-  pelvicShape.quadraticCurveTo(0.28, -0.35, 0.42, -0.45);
-  pelvicShape.quadraticCurveTo(0.18, -0.1, 0, -0.05);
-  const pMesh = new THREE.Mesh(new THREE.ExtrudeGeometry(pelvicShape, { depth: 0.02, bevelEnabled: false }), finMat);
-  pMesh.rotation.y = -Math.PI / 2;
-  pMesh.position.set(0.01, -0.48, -0.15);
-  bodyPivot.add(pMesh);
-
-  const snout = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.36, 10), darkMat);
-  snout.rotation.x = -Math.PI / 2;
-  snout.position.set(0, -0.04, -0.82);
-  bodyPivot.add(snout);
-
-  for (const s of [-1, 1]) {
-    const ew = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), eyeWhiteMat);
-    ew.position.set(s * 0.18, 0.15, -0.46);
-    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 8), eyeMat);
-    pupil.position.set(s * 0.22, 0.15, -0.5);
-    bodyPivot.add(ew, pupil);
-  }
-
-  // Long sweeping ribbon dorsal banner trailing gracefully BACKWARD (+Z)!
-  const banner = new THREE.Shape();
-  banner.moveTo(0, 0.36);
-  banner.quadraticCurveTo(0.45, 1.32, 1.28, 0.92);
-  banner.quadraticCurveTo(0.66, 0.62, 0.56, 0.08);
-  banner.closePath();
-  const bMesh = new THREE.Mesh(new THREE.ExtrudeGeometry(banner, { depth: 0.022, bevelEnabled: false }), finMat);
-  bMesh.rotation.y = -Math.PI / 2;
-  bMesh.position.set(0.011, 0.14, -0.12);
-  bodyPivot.add(bMesh);
-
-  const tailPivot = new THREE.Group();
-  tailPivot.position.set(0, 0, 0.68);
-  const tShape = new THREE.Shape();
-  tShape.moveTo(0, 0.13);
-  tShape.quadraticCurveTo(0.32, 0.48, 0.62, 0.42);
-  tShape.quadraticCurveTo(0.44, 0, 0.62, -0.42);
-  tShape.quadraticCurveTo(0.32, -0.48, 0, -0.13);
-  tShape.closePath();
-  const tMesh = new THREE.Mesh(new THREE.ExtrudeGeometry(tShape, { depth: 0.02, bevelEnabled: false }), finMat);
-  tMesh.rotation.y = -Math.PI / 2;
-  tailPivot.add(tMesh);
-  bodyPivot.add(tailPivot);
-
-  const pecShape = new THREE.Shape();
-  pecShape.moveTo(0, 0);
-  pecShape.quadraticCurveTo(0.28, 0.18, 0.42, 0.02);
-  pecShape.quadraticCurveTo(0.26, -0.18, 0, -0.1);
-  pecShape.closePath();
-  const pecGeo = new THREE.ExtrudeGeometry(pecShape, { depth: 0.015, bevelEnabled: false });
-  const leftWing = new THREE.Group();
-  leftWing.position.set(-0.18, -0.05, -0.15);
-  const lw = new THREE.Mesh(pecGeo, finMat);
-  lw.rotation.set(0.2, Math.PI - 0.45, 0);
-  leftWing.add(lw);
-  const rightWing = new THREE.Group();
-  rightWing.position.set(0.18, -0.05, -0.15);
-  const rw = new THREE.Mesh(pecGeo, finMat);
-  rw.rotation.set(0.2, 0.45, 0);
-  rightWing.add(rw);
-  bodyPivot.add(leftWing, rightWing);
-
-  const eyeAnchor = new THREE.Object3D();
-  eyeAnchor.position.set(0, 0.18, -0.92);
-  bodyPivot.add(eyeAnchor);
-  return { group, bodyPivot, eyeAnchor, tailPivot, leftWing, rightWing, materials: [bodyMat, darkMat, finMat, eyeWhiteMat, eyeMat] };
+function buildClownfishRig(textures:ProceduralTexturePack,palette:FishPalette) {
+  return buildReefFish(textures,palette,false);
+}
+function buildButterflyRig(textures:ProceduralTexturePack) {
+  return buildReefFish(textures,'gold',true);
 }
 
 function buildMantaRig(): SpeciesRig {
@@ -720,80 +619,101 @@ function buildBlueWhaleRig(): SpeciesRig {
 }
 
 function buildSharkRig(): SpeciesRig {
-  const group = new THREE.Group();
-  const bodyPivot = new THREE.Group();
-  group.add(bodyPivot);
-  const topMat = new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.42, metalness: 0.15 });
-  const bellyMat = new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.55 });
-  const eyeMat = new THREE.MeshStandardMaterial({ color: '#0b1120', roughness: 0.08 });
+  const group=new THREE.Group(),bodyPivot=new THREE.Group(),eyeAnchor=new THREE.Object3D()
+  group.add(bodyPivot)
+  bodyPivot.add(eyeAnchor)
+  eyeAnchor.position.set(0,.06,-1.55)
 
-  const bodyGeo = new THREE.SphereGeometry(0.56, 20, 14);
-  const bp = bodyGeo.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < bp.count; i++) {
-    const x = bp.getX(i), y = bp.getY(i), z = bp.getZ(i);
-    const tRear = THREE.MathUtils.clamp(z / 0.56, 0, 1);
-    bp.setXYZ(i, x * 0.78 * (1 - tRear * 0.62), y * 0.78 * (1 - tRear * 0.5), z * 2.55);
+  // Radial sections from a broad flattened rostrum to a narrow caudal peduncle.
+  const sections=[
+    [-1.75,.005,.01,-.012],[-1.68,.126,.071,-.01],[-1.47,.214,.135,0],
+    [-1.21,.26,.226,0],[-.88,.308,.303,0],[-.53,.328,.356,0],
+    [-.16,.306,.347,.01],[.27,.244,.292,.018],[.76,.156,.2,.026],
+    [1.18,.091,.124,.04],[1.45,.062,.083,.06],[1.61,.048,.069,.095]
+  ]
+  const profile=new THREE.CatmullRomCurve3(sections.map(([z,x,y])=>new THREE.Vector3(x,y,z)))
+  const geo=new THREE.BufferGeometry(),pos:number[]=[],uv:number[]=[],idx:number[]=[]
+  for(let j=0;j<=48;j++){
+    const v=profile.getPoint(j/48)
+    for(let k=0;k<=28;k++){
+      const a=k*Math.PI/14
+      pos.push(v.x*Math.sin(a),v.y*Math.cos(a)+.04*Math.max(0,v.z*v.z*v.z)/1.7,v.z)
+      uv.push(j/48,k/28)
+      if(j<48&&k<28){
+        const n=j*29+k
+        idx.push(n,n+29,n+1,n+1,n+29,n+30)
+      }
+    }
   }
-  bodyGeo.computeVertexNormals();
-  bodyPivot.add(new THREE.Mesh(bodyGeo, topMat));
-
-  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.48, 14, 10), bellyMat);
-  belly.scale.set(0.72, 0.34, 2.0);
-  belly.position.set(0, -0.18, -0.2);
-  bodyPivot.add(belly);
-
-  const snout = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.85, 10), topMat);
-  snout.rotation.x = -Math.PI / 2;
-  snout.scale.set(0.85, 1.0, 0.55);
-  snout.position.set(0, 0, -1.45);
-  bodyPivot.add(snout);
-
-  for (const s of [-1, 1]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), eyeMat);
-    eye.position.set(s * 0.28, 0.08, -1.05);
-    bodyPivot.add(eye);
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3))
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2))
+  geo.setIndex(idx);geo.computeVertexNormals()
+  const canvas=document.createElement('canvas')
+  canvas.width=512;canvas.height=256
+  const ctx=canvas.getContext('2d')!
+  const gr=ctx.createLinearGradient(0,0,0,256)
+  for(const [y,c] of [[0,'#3a5462'],[.18,'#698894'],[.265,'#87a1a7'],[.315,'#dbddcc'],[.5,'#fff5dd'],[.685,'#dbddcc'],[.735,'#87a1a7'],[.82,'#698894'],[1,'#3a5462']] as const)gr.addColorStop(y,c)
+  ctx.fillStyle=gr;ctx.fillRect(0,0,512,256)
+  for(let i=0;i<5300;i++){
+    ctx.fillStyle=i%2?'#1e373914':'#fdf2d91a'
+    ctx.fillRect((i*101)%512,(i*i*7+i*71)%251,1.6,.8)
   }
-
-  const dorsal = new THREE.Shape();
-  dorsal.moveTo(-0.28, 0);
-  dorsal.lineTo(0.24, 0.85);
-  dorsal.quadraticCurveTo(0.14, 0.3, 0.36, 0);
-  dorsal.closePath();
-  const dMesh = new THREE.Mesh(new THREE.ExtrudeGeometry(dorsal, { depth: 0.05, bevelEnabled: false }), topMat);
-  dMesh.rotation.y = -Math.PI / 2;
-  dMesh.position.set(0.025, 0.36, -0.1);
-  bodyPivot.add(dMesh);
-
-  const tailPivot = new THREE.Group();
-  tailPivot.position.set(0, 0, 1.32);
-  const tShape = new THREE.Shape();
-  tShape.moveTo(0, 0.14);
-  tShape.lineTo(0.82, 0.78);
-  tShape.lineTo(0.36, 0);
-  tShape.lineTo(0.7, -0.52);
-  tShape.lineTo(0, -0.14);
-  tShape.closePath();
-  const tMesh = new THREE.Mesh(new THREE.ExtrudeGeometry(tShape, { depth: 0.05, bevelEnabled: false }), topMat);
-  tMesh.rotation.y = -Math.PI / 2;
-  tailPivot.add(tMesh);
-  bodyPivot.add(tailPivot);
-
-  const pecGeo = new THREE.BoxGeometry(0.92, 0.05, 0.36);
-  const leftWing = new THREE.Mesh(pecGeo, topMat);
-  leftWing.position.set(-0.66, -0.14, -0.35);
-  leftWing.rotation.set(0, 0.42, 0.18);
-  const rightWing = new THREE.Mesh(pecGeo, topMat);
-  rightWing.position.set(0.66, -0.14, -0.35);
-  rightWing.rotation.set(0, -0.42, -0.18);
-  bodyPivot.add(leftWing, rightWing);
-
-  const eyeAnchor = new THREE.Object3D();
-  eyeAnchor.position.set(0, 0.16, -1.65);
-  bodyPivot.add(eyeAnchor);
-  return { group, bodyPivot, eyeAnchor, tailPivot, leftWing, rightWing, materials: [topMat, bellyMat, eyeMat] };
+  for(const side of [-1,1]){
+    ctx.save()
+    if(side<0){ctx.translate(0,256);ctx.scale(1,-1)}
+    ctx.lineCap='round'
+    for(let i=0;i<5;i++){
+      const x=168+i*10
+      ctx.strokeStyle='#334850';ctx.lineWidth=3.4
+      ctx.beginPath();ctx.moveTo(x,53+i);ctx.quadraticCurveTo(x-10,68,x-3,84-i);ctx.stroke()
+    }
+    ctx.strokeStyle='#384247';ctx.lineWidth=3.3
+    ctx.beginPath();ctx.moveTo(103,83);ctx.quadraticCurveTo(91,97,67,128);ctx.stroke()
+    ctx.restore()
+  }
+  const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace
+  const skin=new THREE.MeshStandardMaterial({map,roughness:.53})
+  const fin=new THREE.MeshStandardMaterial({color:'#577785',roughness:.55})
+  const ink=new THREE.MeshStandardMaterial({color:'#0b121a',roughness:.12})
+  const iris=new THREE.MeshStandardMaterial({color:'#c8b694',roughness:.28})
+  bodyPivot.add(new THREE.Mesh(geo,skin))
+  const blade=(shape:THREE.Shape,depth:number)=>new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:true,bevelSize:.009,bevelThickness:.006,bevelSegments:2,curveSegments:8})
+  function keel(shape:THREE.Shape,z:number,y:number,scale=1){
+    const mesh=new THREE.Mesh(blade(shape,.044).rotateY(-Math.PI/2),fin)
+    mesh.position.set(.022*scale,y,z);mesh.scale.setScalar(scale);bodyPivot.add(mesh)
+  }
+  const dorsal=new THREE.Shape()
+  dorsal.moveTo(-.32,0);dorsal.bezierCurveTo(-.105,.26,.023,.498,.248,.598)
+  dorsal.quadraticCurveTo(.172,.154,.37,.024);dorsal.lineTo(.23,-.04);dorsal.closePath()
+  keel(dorsal,-.09,.296);keel(dorsal,1.13,.14,.34)
+  const caudal=new THREE.Shape()
+  caudal.moveTo(-.16,.041);caudal.quadraticCurveTo(.28,.316,.72,.841)
+  caudal.lineTo(.73,.657);caudal.lineTo(.67,.592);caudal.lineTo(.717,.59)
+  caudal.quadraticCurveTo(.54,.186,.225,-.015)
+  caudal.quadraticCurveTo(.31,-.343,.471,-.518)
+  caudal.quadraticCurveTo(.216,-.48,-.133,-.028);caudal.closePath()
+  keel(caudal,1.513,.08)
+  for(const side of [-1,1]){
+    const wing=new THREE.Shape()
+    wing.moveTo(.144,-.78);wing.bezierCurveTo(.456,-.61,.884,-.25,1.12,.121)
+    wing.quadraticCurveTo(.588,-.157,.22,-.251);wing.closePath()
+    const surface=blade(wing,.042).rotateX(Math.PI/2)
+    for(const [z,y,f] of [[0,-.126,1],[.838,-.146,.45]]){
+      const m=new THREE.Mesh(surface.clone(),fin)
+      m.position.set(0,y,z);m.scale.set(side*f,f,f);m.rotation.z=-side*.176;bodyPivot.add(m)
+    }
+    surface.dispose()
+    const eye=new THREE.Mesh(new THREE.SphereGeometry(.047,12,8),iris)
+    eye.position.set(side*.235,.04,-1.316);eye.scale.x=.58
+    const pupil=new THREE.Mesh(new THREE.SphereGeometry(.036,12,8),ink)
+    pupil.position.set(side*.252,.04,-1.326);pupil.scale.x=.54
+    bodyPivot.add(eye,pupil)
+  }
+  bodyPivot.traverse(o=>{if(o instanceof THREE.Mesh){o.castShadow=true;o.receiveShadow=true}})
+  return {group,bodyPivot,eyeAnchor,materials:[skin,fin,ink,iris],extraTextures:[map]}
 }
 
-export function createHeroFish(textures: ProceduralTexturePack, initialPalette: FishPalette): HeroFishController {
+export function createHeroFish(textures: ProceduralTexturePack, initialPalette: FishPalette, water:THREE.ShaderMaterial): HeroFishController {
   const root = new THREE.Group();
   root.name = 'HeroFish';
 
@@ -815,6 +735,103 @@ export function createHeroFish(textures: ProceduralTexturePack, initialPalette: 
   glowSprite.scale.set(2.2, 1.8, 1);
   root.add(glowSprite);
 
+  let style: Livery | null = null;
+  let length = 1,
+    phase = 0,
+    last = 0;
+  const charm = new THREE.Mesh(
+    new THREE.TorusGeometry(0.054, 0.013, 8, 22),
+    new THREE.MeshStandardMaterial({ color: '#ffce72', metalness: 0.74 })
+  );
+  root.add(charm);
+  const spine = Array.from({ length: 11 }, () => 0);
+  const tissue: { m: THREE.Mesh; base: Float32Array; alpha: Float32Array; axis: THREE.Vector3 }[] = [];
+  function bind() {
+    tissue.length = 0;
+    for(const material of rig.materials){
+      if(!(material instanceof THREE.MeshStandardMaterial))continue;
+      material.onBeforeCompile=shader=>{
+        const u=water.uniforms;
+        shader.uniforms.uAtlas=u.uAtlas;shader.uniforms.uReefTime=u.uTime;
+        shader.uniforms.uCausticMul=u.uCausticMul;
+        shader.vertexShader='varying vec3 vReefPos;\n'+shader.vertexShader.replace('#include <project_vertex>',
+          '#include <project_vertex>\nvReefPos=(modelMatrix*vec4(transformed,1.)).xyz;');
+        shader.fragmentShader=`varying vec3 vReefPos;
+          uniform sampler2D uAtlas;
+          uniform float uReefTime,uCausticMul;
+          ${causticGLSL}
+        `+shader.fragmentShader.replace('#include <opaque_fragment>',`
+          float exposure=smoothstep(-38.,-7.,vReefPos.y)*(1.-smoothstep(-1.,0.,vReefPos.y));
+          float sunward=max(0.,dot(normal,mat3(viewMatrix)*vec3(-.3,.858,-.415)));
+          float caustic=waterLight(vReefPos,uReefTime);
+          outgoingLight*=mix(vec3(1.),vec3(.86,.77,.68)+vec3(.92,1.12,1.24)*caustic*sunward*uCausticMul,exposure);
+          #include <opaque_fragment>
+        `);
+      };
+    }
+    rig.group.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(rig.group);
+    length = lengths[currentId];
+    const size = bounds.getSize(new THREE.Vector3()),
+      scale = length / (currentId === 'manta' ? size.x : size.z);
+    glowSprite.scale.setScalar(Math.min(3, length * 0.86));
+    charm.position.set(length * 0.105, length * 0.095, -length * 0.23);
+    charm.scale.setScalar(Math.min(length * 1.4, 2));
+    charm.rotation.y = Math.PI / 2;
+    rig.group.traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || o === rig.blowMist) return;
+      if(currentId!=='clownfish'&&currentId!=='butterfly')o.geometry=o.geometry.clone();
+      const a = o.geometry.attributes.position;
+      const weights = new Float32Array(a.count),
+        v = new THREE.Vector3();
+      for (let i = 0; i < a.count; i++) {
+        v.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld);
+        weights[i] = THREE.MathUtils.clamp(((v.z - bounds.min.z) / size.z) * 10, 0, 9.9999);
+      }
+      const vertical = ['dolphin', 'orca', 'whale'].includes(currentId);
+      const axis = new THREE.Vector3(vertical ? 0 : 1, vertical ? 1 : 0, 0).applyQuaternion(
+        o.getWorldQuaternion(new THREE.Quaternion()).invert()
+      );
+      tissue.push({ m: o, base: a.array.slice() as Float32Array, alpha: weights, axis });
+    });
+    rig.group.scale.setScalar(scale);
+    paint(style);
+  }
+  function paint(next: Livery | null) {
+    style = next;
+    charm.visible = !!style?.charm;
+    for (const { m, alpha } of tissue) {
+      const mat = m.material as THREE.MeshStandardMaterial;
+      if (!mat.isMeshStandardMaterial || !mat.color || mat.color.getHex() < 0x161616 || mat===rig.materials[3] && (currentId==='clownfish'||currentId==='butterfly')) continue;
+      if (!mat.userData.original)
+        mat.userData.original = {
+          map: mat.map,
+          color: mat.color.clone(),
+          em: mat.emissive.clone(),
+          intensity: mat.emissiveIntensity,
+        };
+      const orig = mat.userData.original;
+      mat.map = style ? null : orig.map;
+      mat.color.copy(style ? new THREE.Color(0xffffff) : orig.color);
+      mat.vertexColors = !!style;
+      mat.emissive.copy(style?.glow ? new THREE.Color(style.accent) : orig.em);
+      mat.emissiveIntensity = style?.glow ? 0.48 : orig.intensity;
+      mat.needsUpdate = true;
+      if (!style) continue;
+      const rgb = new Float32Array(alpha.length * 3),
+        colors = [style.primary, style.secondary, style.accent].map((c) => new THREE.Color(c));
+      alpha.forEach((z, i) => {
+        const y = m.geometry.attributes.position.getY(i);
+        const mark =
+          style!.pattern === 'bars'
+            ? Math.cos(z * 2.5) > 0.5
+            : style!.pattern === 'dots' && Math.cos(z * 4) * Math.sin(y * 18) > 0.52;
+        colors[z > 7.4 ? 2 : mark || y < -0.24 ? 1 : 0].toArray(rgb, i * 3);
+      });
+      m.geometry.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
+    }
+  }
+  bind();
   const disposeRig = (target: SpeciesRig) => {
     const geos = new Set<THREE.BufferGeometry>();
     target.group.traverse((o) => {
@@ -855,9 +872,7 @@ export function createHeroFish(textures: ProceduralTexturePack, initialPalette: 
     currentId = id;
     disposeRig(rig);
     rig = buildForId(id);
-    const spec = FISH_SPECIES.find((s) => s.id === id) || FISH_SPECIES[0];
-    rig.group.scale.setScalar(spec.scale);
-    glowSprite.scale.setScalar(2.1 * spec.scale);
+    bind();
     root.add(rig.group);
   };
 
@@ -874,23 +889,42 @@ export function createHeroFish(textures: ProceduralTexturePack, initialPalette: 
       if (currentId === 'clownfish') {
         disposeRig(rig);
         rig = buildClownfishRig(textures, palette);
-        root.add(rig.group);
+        bind();root.add(rig.group);
       }
     },
-    setSpecies,
+    setSpecies,paint,
     update(time, speed, turnRate, mode, blinkAmount = 0) {
       const speedNorm = Math.min(1, speed / 18);
       const bp = rig.bodyPivot;
+      const dt=Math.min(.08,Math.max(0,time-last));last=time
+      const reefFish=currentId==='clownfish'||currentId==='butterfly'
+      const swim=Math.min(1,speed/(reefFish?5.8:14))
+      phase+=dt*(currentId==='whale'?1.24+speedNorm:reefFish?5.9+swim*12.4+Math.sin(time*1.3)*.5:3.7+speedNorm*5)
+      if(mode==='swim'){
+        for(let i=0;i<=10;i++){
+          const u=i*.1
+          const wave=reefFish?Math.sin(phase-u*5.4)*(.043+swim*.084)+turnRate*.064:Math.sin(phase-u*4.6)*.102+turnRate*.035
+          spine[i]=wave*u*u*length/rig.group.scale.x
+        }
+        if(currentId!=='manta'&&currentId!=='turtle')for(const {m,base,alpha,axis} of tissue){
+          const a=m.geometry.attributes.position
+          for(let i=0;i<a.count;i++){
+            const u=alpha[i],j=Math.floor(u),v=THREE.MathUtils.lerp(spine[j],spine[j+1],u-j)
+            a.setXYZ(i,base[i*3]+v*axis.x,base[i*3+1]+v*axis.y,base[i*3+2]+v*axis.z)
+          }
+          a.needsUpdate=true
+        }
+      }
       const isFlatGlider = currentId === 'manta' || currentId === 'turtle';
       const isVerticalFluke = currentId === 'dolphin' || currentId === 'orca' || currentId === 'whale';
 
       if (mode === 'flop') {
         const hopPhase = Math.max(0, Math.sin(time * 2.8));
         const hop = Math.pow(hopPhase, 5);
-        bp.rotation.z = isFlatGlider ? Math.sin(time * 10) * hop * 0.14 : Math.PI * 0.44 + Math.sin(time * 14) * hop * 0.14;
+        bp.rotation.z = isFlatGlider ? Math.sin(time * 10) * hop * 0.14 : -Math.PI * 0.18 + Math.sin(time * 14) * hop * 0.14;
         bp.rotation.x = Math.sin(time * 3.1) * 0.04 + hop * 0.1;
         bp.rotation.y = Math.sin(time * 2.2) * 0.08;
-        bp.position.y = 0.09 + hop * 0.22;
+        bp.position.y = 0.004 + hop * 0.072;
         if (rig.tailPivot) rig.tailPivot.rotation.y = Math.sin(time * 15 - 0.8) * (0.28 + hop * 0.35);
         glowSprite.material.opacity = 0.04;
       } else if (mode === 'fall') {
@@ -912,12 +946,12 @@ export function createHeroFish(textures: ProceduralTexturePack, initialPalette: 
         bp.rotation.x = Math.cos(time * 19) * 0.28;
         glowSprite.material.opacity = 0.32;
       } else {
-        const freq = (currentId === 'whale' ? 2.4 : currentId === 'orca' ? 3.8 : 5.2) + speedNorm * (currentId === 'whale' ? 3.2 : 9.2);
+        const stroke=phase*.85+Math.sin(phase*.5)*.16;
         const amp = 0.14 + speedNorm * 0.26;
-        bp.position.y = Math.sin(time * freq * 0.5) * 0.035;
+        bp.position.y = Math.sin(phase * 0.5) * 0.035;
         const targetBank = THREE.MathUtils.clamp(turnRate * 0.42, -0.52, 0.52);
-        bp.rotation.z = THREE.MathUtils.lerp(bp.rotation.z, targetBank, 0.14);
-        bp.rotation.x = THREE.MathUtils.lerp(bp.rotation.x, 0, 0.12);
+        bp.rotation.z = THREE.MathUtils.lerp(bp.rotation.z, targetBank, 1-Math.exp(-dt*9));
+        bp.rotation.x = THREE.MathUtils.lerp(bp.rotation.x, 0, 1-Math.exp(-dt*8));
 
         if (isFlatGlider) {
           const flap = Math.sin(time * (2.6 + speedNorm * 3.0)) * (0.24 + speedNorm * 0.16);
@@ -930,18 +964,24 @@ export function createHeroFish(textures: ProceduralTexturePack, initialPalette: 
           if (rig.tailPivot) rig.tailPivot.rotation.x = Math.sin(time * 3.0) * 0.08;
         } else if (isVerticalFluke) {
           bp.rotation.y = 0;
-          if (rig.tailPivot) rig.tailPivot.rotation.x = Math.sin(time * freq) * amp * 1.35;
-          bp.rotation.x = Math.sin(time * freq - 0.6) * 0.04;
-          if (rig.leftWing) rig.leftWing.rotation.z = Math.sin(time * freq * 0.5) * 0.12;
-          if (rig.rightWing) rig.rightWing.rotation.z = -Math.sin(time * freq * 0.5) * 0.12;
+          if (rig.tailPivot) rig.tailPivot.rotation.x = Math.sin(phase) * amp * 1.35;
+          bp.rotation.x = Math.sin(phase - 0.6) * 0.04;
+          if (rig.leftWing) rig.leftWing.rotation.z = Math.sin(phase * 0.5) * 0.12;
+          if (rig.rightWing) rig.rightWing.rotation.z = -Math.sin(phase * 0.5) * 0.12;
         } else {
-          bp.rotation.y = Math.sin(time * freq) * 0.04;
-          if (rig.rearPivot) rig.rearPivot.rotation.y = Math.sin(time * freq - 0.65) * amp + turnRate * 0.08;
-          if (rig.tailPivot) rig.tailPivot.rotation.y = Math.sin(time * freq - 1.3) * (amp * 1.4) + turnRate * 0.12;
-          if (rig.leftWing) rig.leftWing.rotation.y = -0.15 + Math.sin(time * (freq * 0.8)) * 0.28;
-          if (rig.rightWing) rig.rightWing.rotation.y = 0.15 - Math.sin(time * (freq * 0.8)) * 0.28;
+          bp.rotation.y = Math.sin(phase) * 0.04;
+          if (rig.rearPivot) rig.rearPivot.rotation.y = Math.sin(phase - 0.65) * amp + turnRate * 0.08;
+          if (rig.tailPivot) rig.tailPivot.rotation.y = Math.sin(phase - 1.3) * (amp * 1.4) + turnRate * 0.12;
+          if(reefFish){
+            const sweep=.31+swim*.26+Math.sin(stroke)*(.39-.24*swim);
+            if(rig.leftWing)rig.leftWing.rotation.set(.18*Math.cos(stroke),sweep-turnRate*.18,-.14*Math.sin(stroke))
+            if(rig.rightWing)rig.rightWing.rotation.set(.18*Math.cos(stroke+.3),-sweep-turnRate*.18,.14*Math.sin(stroke+.3))
+          } else{
+            if (rig.leftWing) rig.leftWing.rotation.y = -0.15 + Math.sin(stroke) * 0.28;
+            if (rig.rightWing) rig.rightWing.rotation.y = 0.15 - Math.sin(stroke) * 0.28;
+          }
         }
-        glowSprite.material.opacity = 0.1 + speedNorm * 0.12;
+        glowSprite.material.opacity = style?.glow?.19:.018 + speedNorm * .03;
       }
 
       if (rig.blowMist) {
@@ -962,7 +1002,7 @@ export function createHeroFish(textures: ProceduralTexturePack, initialPalette: 
     },
     dispose() {
       disposeRig(rig);
-      glowSprite.material.dispose();
+      glowSprite.material.dispose();charm.geometry.dispose();charm.material.dispose();
     },
   };
 }

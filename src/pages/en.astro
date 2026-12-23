@@ -1,0 +1,18 @@
+---
+import Journal from '../layouts/Journal.astro'
+import {profile,projects} from '../data/portfolio.json'
+const notes:Record<string,string>={
+ 'gurindam':'A programming language inspired by Malay vocabulary from Siak. It includes an in-browser playground, editor support, HTTP and SQLite.',
+ 'nailartbyaraa':'An online design catalogue and booking workflow for a nail studio, with a management panel and deployment to cPanel.',
+ 'pkkmb-oneqr':'A QR attendance tool for event teams. It brings participant records, event sessions, reporting and certificates into one place.'
+}
+---
+<Journal lang="en" title="Selected work" description="Full-stack developer and COO at KaryaKita in Pekanbaru, Indonesia.">
+ <p class="eyebrow">{profile.location} &nbsp; / &nbsp; Portfolio</p>
+ <h1>{profile.name}</h1><strong>{profile.role}</strong>
+ <p>I study computer science and work as Chief Operating Officer at KaryaKita. I coordinate operations, partnerships and product development. My interests include literacy, local culture and the ways software can help communities.</p>
+ <div class="links"><a class="cta" href={'mailto:'+profile.email}>Contact me ↗</a><a href="/cv/">Full CV in Indonesian</a></div>
+ <h2>Selected projects</h2>
+ <p>Project details and publications are in Indonesian.</p>
+ {projects.filter(p=>notes[p.id]).map(p=><article><h3><a href={'/karya/'+p.id+'/'}>{p.title} ↗</a></h3><p>{notes[p.id]}</p><small>{p.tech.join(' · ')}</small></article>)}
+</Journal>

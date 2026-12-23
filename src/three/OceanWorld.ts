@@ -16,7 +16,10 @@ import type {
   WorldHudState,
   ZoneId,
 } from '../lib/types';
-import { getNextSpecies, getSpeciesForXp, OCEAN_ZONES } from '../lib/portfolioStore';
+import {coast} from './models/coast'
+import {Current,clock} from './current'
+import type {Livery} from './models/fishSpecies'
+import { FISH_SPECIES,getNextSpecies, getSpeciesForXp, OCEAN_ZONES } from '../lib/portfolioStore';
 import { OceanAudio } from '../lib/audio';
 import { ColliderRegistry } from './colliders';
 import {
@@ -59,6 +62,218 @@ export interface OceanWorldCallbacks {
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
 export class OceanWorld {
+  private coast!: ReturnType<typeof coast>;
+  private sky!: THREE.Mesh;
+  private water!: THREE.Mesh;
+  private running = false;
+  private observationSubject=''
+  private observationPoint=new THREE.Vector3(0,1000,0)
+  private slowUntil = 0;
+  private boomReady = 0;
+  private race = new Current();
+  private missions = new Set<string>();
+  private manualSpecies = false;
+  public style: Livery | null = null;
+  public paint(style: Livery | null) {
+    this.style = style;
+    this.heroFish.paint(style);
+    this.persist();
+  }
+  public get achievements() {
+    return Array.from(this.missions);
+  }
+  public get unlocked() {
+    return FISH_SPECIES.filter((s, i) => i <= this.missions.size && this.xp >= s.xpRequired);
+  }
+  public choose(index: number) {
+    const s = this.unlocked[index];
+    if (!s || this.race.start) return;
+    this.manualSpecies = true;
+    this.currentSpecies = s;
+    this.heroFish.setSpecies(s.id);
+    this.persist();
+  }
+  public complete(id: string) {
+    if (!this.missions.has(id)) {
+      this.missions.add(id);
+      this.addXpAndCoins(130);
+      this.callbacks.onCue('Misi selesai · +130 XP', '#f4d392');
+      this.persist();
+    }
+  }
+  public profile() {
+    return {
+      xp: this.xp,
+      coins: this.coins,
+      style: this.style,
+      missions: this.achievements,
+      species: this.currentSpecies.id,
+      zones: [...this.visitedZones],
+    };
+  }
+  private persist() {
+    try {
+      localStorage.setItem('reef.v10', JSON.stringify(this.profile()));
+    } catch {}
+  }
+  public validProgress(input: unknown): input is ReturnType<OceanWorld['profile']> {
+    if(!input || typeof input!=='object')return false
+    const data=input as ReturnType<OceanWorld['profile']>
+    const known=['reef','article','cave','project','race','bio25','bio50','bio100']
+    const validList=(a:unknown,allowed:string[])=>Array.isArray(a)&&a.length<=allowed.length&&new Set(a).size===a.length&&a.every(id=>allowed.includes(id))
+    if(![data.xp,data.coins].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=100000000))return false
+    if(!validList(data.missions,known)||!validList(data.zones,OCEAN_ZONES.map(z=>z.id)))return false
+    if(!FISH_SPECIES.some(sp=>sp.id===data.species))return false
+    const s=data.style
+    return s===null||(!!s && typeof s==='object' && [s.primary,s.secondary,s.accent].every(c=>typeof c==='string'&&/^#[a-f0-9]{6}$/i.test(c))
+      && typeof s.glow==='boolean' && typeof s.charm==='boolean' && ['bars','dots','plain'].includes(s.pattern))
+  }
+  public restore(data: ReturnType<OceanWorld['profile']>) {
+    if(!this.validProgress(data))throw Error('Format progres tidak dikenali.')
+    this.missions = new Set(data.missions);
+    this.xp = data.xp;
+    this.coins = data.coins;
+    this.visitedZones = new Set(data.zones);
+    this.style = data.style;
+    this.heroFish.paint(data.style);
+    this.manualSpecies = false;
+    this.syncSpecies(false);
+    if (this.currentSpecies.id !== data.species) this.choose(this.unlocked.findIndex((s) => s.id === data.species));
+    this.persist();
+  }
+  public travel(id: string) {
+    this.race.start = 0;
+    this.autopilotGoal = null;
+    this.strandedOn = 'none';
+    this.airborne = false;
+    this.turnRate = 0;
+    this.fishPitch = 0;
+    this.running = false;
+    this.fishVel.setScalar(0);
+    const points: Record<string, number[]> = {
+      villa: [19, 2, 25, -Math.PI / 2],
+      kelp:[-66,-9.94,32,0],
+      shark:[-24.48,seabedHeight(-24,-48)+1.38,-45.5,0],
+      pelagic: [-315, -6, 52, 0],
+      trench: [-6, seabedHeight(0, -650) + 6, -642, -0.32],
+      storm: [0, 1.2, -1010, 0],
+      lagoon: [184, -3, -101, -0.12],
+      barrel: [-36, -10, -19, 0],
+      cave: [132, -18, -91, 0],
+      exit: [119, -17, -101, 2.16],
+      reef: [-2, -8, -19, 0],
+      race: [-24, -7, -26, 0.75],
+    };
+
+    if(id==='kelp')this.wildlife.observeKelp(this.simTime)
+    if(id==='shark')this.wildlife.observeShark(this.simTime)
+    if (id === 'storm') this.weather.setWeather('thunderstorm', true);
+    if (id === 'pelagic') {
+      // Approach broadside so the 25 metre animal reads clearly during its pass.
+      const a = (this.simTime+2) * 0.083;
+      const angle=Math.atan2(36*Math.sin(a),46*Math.cos(a))
+      const range=this.camera.aspect<.8?35:21
+      points.pelagic = [-315+Math.sin(a)*46+range*Math.sin(angle),-10.85,-2+Math.cos(a)*36+range*Math.cos(angle),angle];
+    }
+    const [x, y, z, yaw] = points[id];
+    this.orbitPitch = id === 'storm' ? 0.6 : id === 'trench' ? 0.42 : id === 'pelagic' ? -0.048 : 0.2;
+    this.getQaBridge().placeFish(x, y, z, yaw, true);
+    this.running = id === 'villa';
+    this.observationSubject=id
+    if(['shark','trench','pelagic','reef','lagoon','cave','kelp'].includes(id))this.observationPoint.set(x,y,z)
+    else this.observationPoint.y=1000
+    if (id === 'storm') {
+      this.weather.triggerLightningNow(this.camera.position);
+      this.fishVel.z = -7;
+    }
+    if (id === 'race') {
+      this.race.begin();
+      this.callbacks.onCue('Hijau mempercepat, hindari merah', '#5effdc');
+    }
+  }
+  public get racing() {
+    return !!this.race.start;
+  }
+  public get timing() {
+    return this.racing ? clock(performance.now() - this.race.start) + '   ·   ' + this.race.gate + '/12' : '';
+  }
+  public stopRace() {
+    this.race.start = 0;
+  }
+  // A fixed light count keeps culling from changing program variants at zone boundaries.
+  private fixtures: THREE.PointLight[] = [];
+  private pool: THREE.PointLight[] = [];
+  private collectLights() {
+    for (const g of [this.pier.root, this.reefWorld.root]) {
+      g.updateMatrixWorld(true);
+      g.traverse(o => {
+        if (o instanceof THREE.PointLight) this.fixtures.push(o);
+      });
+    }
+    for (const light of this.fixtures) {
+      light.getWorldPosition(this.tmpVecA);
+      light.removeFromParent();
+      light.position.copy(this.tmpVecA);
+    }
+    for (let i = 0; i < 3; i++) {
+      const lamp = new THREE.PointLight(0xffffff, 0);
+      this.pool.push(lamp);
+      this.scene.add(lamp);
+    }
+  }
+  private cull() {
+    const p = this.camera.position;
+    this.fixtures.sort((a,b)=>p.distanceToSquared(a.position)-p.distanceToSquared(b.position));
+    this.pool.forEach((light,i)=>{
+      const source=this.fixtures[i];
+      if (!source) return;
+      light.color.copy(source.color);
+      light.distance=source.distance;
+      light.decay=source.decay;
+      light.position.copy(source.position);
+      light.intensity=source.intensity;
+    });
+    this.sky.position.copy(p);
+    const step = 660 / (this.water.geometry as THREE.PlaneGeometry).parameters.widthSegments;
+    this.water.position.set(Math.round(p.x / step) * step, 0, Math.round(p.z / step) * step);
+    this.orangeCat.root.visible = p.distanceToSquared(this.orangeCat.root.position) < 28 ** 2;
+    this.pier.root.visible = p.length() < 125 && p.y > -7;
+    const above = p.y > 1.8;
+    this.biosphere.root.visible = !above;
+    this.wildlife.root.visible = !above;
+    this.water.visible = p.y > -90;
+    if (this.phase === 'loading' || this.phase === 'intro') {
+      this.coast.root.visible = false;
+      this.monuments.root.visible = false;
+      this.wildlife.root.visible = false;
+      this.biosphere.root.visible = false;
+    } else {
+      this.coast.root.visible = p.y > -5 || p.lengthSq()>125*125 || this.running;
+      this.monuments.root.visible = true;
+    }
+    this.maelstrom.root.visible = p.length() > 830;
+    this.seaCave.root.visible = !above && Math.hypot(p.x - 180, p.z + 118) < 189;
+    for (const m of this.monuments.items)
+      if (m.group) m.group.visible = (!above || m.worldPos.y > 0) && p.distanceToSquared(m.worldPos) < 32 ** 2;
+    for (const m of this.reefWorld.root.children) {
+      if (m===this.reefWorld.garden.root)continue;
+      if (m.userData.tile) m.visible = (p.x - m.position.x) ** 2 + (p.z - m.position.z) ** 2 < (p.y > 0 ? 242 : this.data.settings.quality==='low'?114:190) ** 2;
+      else if (m.name === 'Marine snow') {
+        m.visible = !above;
+        m.position.set(p.x, Math.min(0, p.y + 15), p.z);
+      } else if (m instanceof THREE.Group) m.visible = !above && p.distanceToSquared(m.position) < 95 ** 2;
+      else if (m instanceof THREE.InstancedMesh) m.visible = !above && p.length() < 250;
+      else if (m instanceof THREE.Mesh && m.material === this.reefWorld.godRayMat)
+        m.visible = !above && p.distanceToSquared(m.position) < 58 ** 2;
+    }
+    this.reefWorld.garden.update(this.camera,this.data.settings.quality);
+    for (const c of this.reefWorld.coins) c.mesh.visible = !above && !c.collected && p.distanceToSquared(c.position) < 30 ** 2;
+    for (const m of this.wildlife.root.children)
+      if (m instanceof THREE.Group) m.visible = p.distanceToSquared(m.position) < 52 ** 2;
+    this.race.root.visible = p.length() < 215 && this.phase === 'explore' && p.y < 1.5 && (this.racing||Math.hypot(p.x+24,p.z+26)<12||p.distanceToSquared(this.race.barrel)<12**2);
+    this.race.flow.opacity = THREE.MathUtils.smoothstep(this.racing ? 50 : Math.hypot(p.x, p.z), 26, 49);
+    this.race.gates.forEach((m) => (m.visible = this.racing || p.distanceToSquared(m.position) < 30 ** 2));
+  }
   private container: HTMLElement;
   private callbacks: OceanWorldCallbacks;
   private data: PortfolioData;
@@ -124,6 +339,10 @@ export class OceanWorld {
   private fpsFrames = 0;
   private fpsAcc = 0;
   private currentFps = 60;
+  private lastShadow=0
+  private surveyYaw=0
+  private limitedFrames=0
+  private autoQuality=true
   private disposed = false;
 
   private phase: WorldHudState['phase'] = 'loading';
@@ -195,8 +414,8 @@ export class OceanWorld {
   private tmpColorA = new THREE.Color();
   private tmpColorB = new THREE.Color();
   private aboveFogColor = new THREE.Color('#d8b9a4');
-  private shallowFogColor = new THREE.Color('#0c5e7c');
-  private midFogColor = new THREE.Color('#053452');
+  private shallowFogColor = new THREE.Color('#056a9a');
+  private midFogColor = new THREE.Color('#003665');
   private abyssFogColor = new THREE.Color('#020e24');
   private caveFogColor = new THREE.Color('#082a42');
   private stormFogColor = new THREE.Color('#0d1d30');
@@ -207,8 +426,10 @@ export class OceanWorld {
   private tmpVecD = new THREE.Vector3();
   private tmpProj = new THREE.Vector3();
 
+  private deckShade!: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  private fishShade!: THREE.Mesh;
   private introFishStart = new THREE.Vector3(-0.78, 2.95, 0.0);
-  private introFishWater = new THREE.Vector3(-2.6, -7.2, -13.5);
+  private introFishWater = new THREE.Vector3(-2.6, -9.89, -13.5);
   private readonly zoneStops: Record<ZoneId, { x: number; y: number; z: number; lookX: number; lookY: number; lookZ: number }> = {
     pier: { x: -4.2, y: -3.2, z: 2.0, lookX: 4, lookY: 2.5, lookZ: 0 },
     beach: { x: 14, y: -1.6, z: 16, lookX: 34, lookY: 2.8, lookZ: 10 },
@@ -246,7 +467,7 @@ export class OceanWorld {
       alpha: false,
       preserveDrawingBuffer: false,
     });
-    const maxDpr = quality === 'low' ? 1.15 : quality === 'medium' ? 1.4 : 1.75;
+    const maxDpr = quality === 'low' ? .85 : quality === 'medium' ? 1.12 : 1.65;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
     this.renderer.setSize(width, height);
     this.renderer.setClearColor('#0c1428', 1);
@@ -313,8 +534,8 @@ export class OceanWorld {
 
     this.sunLight = new THREE.DirectionalLight('#ffd8a8', 2.45);
     this.sunLight.position.set(-55, 58, -62);
-    if (quality !== 'low') {
-      this.sunLight.castShadow = true;
+    {
+      this.sunLight.castShadow = quality!=='low';
       const smSize = quality === 'high' ? 2048 : 1024;
       this.sunLight.shadow.mapSize.set(smSize, smSize);
       this.sunLight.shadow.camera.left = -45;
@@ -325,7 +546,7 @@ export class OceanWorld {
       this.sunLight.shadow.camera.far = 175;
       this.sunLight.shadow.bias = -0.0004;
     }
-    this.scene.add(this.sunLight);
+    this.scene.add(this.sunLight,this.sunLight.target);
 
     this.fillLight = new THREE.DirectionalLight('#60a5fa', 0.92);
     this.fillLight.position.set(42, -22, 48);
@@ -343,14 +564,14 @@ export class OceanWorld {
     this.textures = createProceduralTextures();
 
     this.skyMat = createSkyDome();
-    this.scene.add(new THREE.Mesh(new THREE.SphereGeometry(560, 28, 18), this.skyMat));
+    this.sky=new THREE.Mesh(new THREE.SphereGeometry(560,28,18),this.skyMat);this.scene.add(this.sky);
 
     this.oceanMat = createOceanSurfaceMaterial();
     const waterSegs = quality === 'low' ? 112 : quality === 'medium' ? 148 : 192;
     const waterMesh = new THREE.Mesh(new THREE.PlaneGeometry(660, 660, waterSegs, waterSegs), this.oceanMat);
     waterMesh.rotation.x = -Math.PI / 2;
     waterMesh.renderOrder = 1;
-    this.scene.add(waterMesh);
+    this.water=waterMesh;this.scene.add(waterMesh);
 
     this.callbacks.onProgress(42, 'Membangun pantai berombak, dermaga, mercusuar & perahu...');
     await nextFrame();
@@ -358,9 +579,11 @@ export class OceanWorld {
 
     this.colliders.clear();
     this.pier = createHarborPierAndBeach(this.textures, this.colliders, this.data.profile.name, this.data.profile.role);
-    this.scene.add(this.pier.root);
+    this.reefWorld = createReefWorld(this.textures, this.colliders, quality);
+    this.coast=coast(this.textures,this.reefWorld.seabedMat)
+    this.scene.add(this.pier.root,this.coast.root,this.race.root);
 
-    this.heroFish = createHeroFish(this.textures, this.data.profile.fishPalette);
+    this.heroFish = createHeroFish(this.textures, this.data.profile.fishPalette,this.reefWorld.seabedMat);
     this.heroFish.root.position.set(this.introFishStart.x, this.pier.deckY + 0.34, this.introFishStart.z);
     this.scene.add(this.heroFish.root);
 
@@ -368,12 +591,28 @@ export class OceanWorld {
     this.orangeCat.root.position.set(17.5, this.pier.deckY, 0);
     this.orangeCat.root.rotation.y = Math.PI / 2; // faces -X toward stranded fish
     this.scene.add(this.orangeCat.root);
+    const shadeCanvas=document.createElement('canvas')
+    shadeCanvas.width=shadeCanvas.height=96
+    const pen=shadeCanvas.getContext('2d')!
+    const shade=pen.createRadialGradient(48,48,0,48,48,48)
+    shade.addColorStop(0,'rgba(44,17,4,.66)')
+    shade.addColorStop(.5,'rgba(44,17,4,.32)')
+    shade.addColorStop(1,'rgba(44,17,4,0)')
+    pen.fillStyle=shade;pen.fillRect(0,0,96,96)
+    this.deckShade=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({
+      map:new THREE.CanvasTexture(shadeCanvas),transparent:true,depthWrite:false
+    }))
+    this.deckShade.rotation.x=-Math.PI/2
+    this.deckShade.scale.set(2.15,1,1)
+    this.fishShade=this.deckShade.clone()
+    this.fishShade.scale.set(.68,1.52,1)
+    this.fishShade.rotation.order='YXZ';this.fishShade.rotation.y=.98
+    this.scene.add(this.deckShade,this.fishShade)
 
     this.callbacks.onProgress(60, 'Membentuk terumbu alami, kapal karam & goa rahasia...');
     await nextFrame();
     if (this.disposed) return;
 
-    this.reefWorld = createReefWorld(this.textures, this.colliders, quality);
     this.scene.add(this.reefWorld.root);
 
     this.seaCave = createSeaCave(this.textures, this.colliders);
@@ -392,10 +631,11 @@ export class OceanWorld {
     });
     this.scene.add(this.weather.root);
 
-    this.wildlife = createMarineWildlife(this.data.publications || []);
+    this.wildlife = createMarineWildlife(this.data.publications || [],this.textures,this.reefWorld.seabedMat);
     this.scene.add(this.wildlife.root);
 
     this.biosphere = new BiosphereSystem(this.textures.softPuffSprite, this.textures.glowSprite, quality);
+    this.biosphere.range=quality==='low'?49:quality==='medium'?61:78;
     this.scene.add(this.biosphere.root);
 
     this.monuments = createMonumentSystem(this.textures, this.data, this.wildlife.messengers);
@@ -410,7 +650,13 @@ export class OceanWorld {
     await nextFrame();
     if (this.disposed) return;
 
-    this.renderer.compile(this.scene, this.camera);
+    this.collectLights();
+    this.scene.traverse(m=>{if(m instanceof THREE.InstancedMesh)m.computeBoundingSphere()})
+    this.cull()
+    this.renderer.domElement.addEventListener('webglcontextrestored',()=>this.onResize())
+    this.renderer.info.autoReset=false
+    await this.renderer.compileAsync(this.scene, this.camera);
+    if(this.disposed)return;
     this.renderFrame();
 
     this.bindEvents();
@@ -420,7 +666,7 @@ export class OceanWorld {
   }
 
   private setupComposer(quality: 'high' | 'medium' | 'low', w: number, h: number): void {
-    this.composer?.dispose();
+    this.composer?.passes.forEach(p=>p.dispose());this.composer?.dispose();
     this.composer = null;
     this.bloomPass = null;
     if (quality === 'low') {
@@ -444,7 +690,7 @@ export class OceanWorld {
 
   private renderFrame(): void {
     if (this.renderer.getContext().isContextLost()) return;
-    if (this.composer) {
+    this.renderer.info.reset();if (this.composer) {
       this.composer.render();
     } else {
       this.renderer.render(this.scene, this.camera);
@@ -591,11 +837,13 @@ export class OceanWorld {
     this.splashTriggered = false;
     this.wakeNotified = false;
     this.lastCatStep = 0;
+    this.camPosSmooth.copy(this.camera.position)
+    this.camera.getWorldDirection(this.camLookSmooth).multiplyScalar(5).add(this.camera.position)
     const proxy = { p: 0 };
     this.autoPlayTween = gsap.to(proxy, {
       p: 1,
       duration: 5.8,
-      ease: 'power1.inOut',
+      ease: 'none',
       onUpdate: () => {
         this.introProgress = proxy.p;
       },
@@ -617,6 +865,7 @@ export class OceanWorld {
   }
 
   public replayIntro(): void {
+    this.stopRace();this.running=false;this.heroFish.setSpecies("clownfish");this.coast.player.root.visible=false
     this.autoPlayTween?.kill();
     this.autopilotGoal = null;
     this.octopus.hide();
@@ -628,6 +877,7 @@ export class OceanWorld {
   }
 
   public respawnToLagoon(): void {
+    this.stopRace();this.running=false;
     this.autopilotGoal = null;
     this.inVortex = false;
     this.vortexCaptureTimer = 0;
@@ -639,9 +889,9 @@ export class OceanWorld {
     this.callbacks.onCue('Kembali ke laguna dekat dermaga!', '#38bdf8');
   }
 
-  public setOctopusShowcaseOpen(open: boolean): void {
+  public setOctopusShowcaseOpen(open: boolean,duo=false): void {
     if (open) {
-      this.octopus.show();
+      this.octopus.show(duo);
       this.audio.playOctopusReveal(true);
     } else if (this.octopus.isShowing()) {
       this.octopus.hide();
@@ -676,7 +926,8 @@ export class OceanWorld {
   }
 
   private syncSpecies(announce: boolean): void {
-    const target = getSpeciesForXp(this.xp);
+    if(this.manualSpecies||this.racing)return
+    const target=this.unlocked.at(-1)??FISH_SPECIES[0];
     if (target.id !== this.currentSpecies.id) {
       this.currentSpecies = target;
       this.heroFish.setSpecies(target.id);
@@ -695,12 +946,12 @@ export class OceanWorld {
   private addXpAndCoins(xpDelta: number, coinDelta = 0): void {
     this.xp += xpDelta;
     this.coins += coinDelta;
-    this.syncSpecies(true);
+    this.syncSpecies(true);this.persist();
   }
 
   private enterExploreMode(): void {
     if (this.phase === 'explore') return;
-    this.autoPlayTween?.kill();
+    this.heroFish.setSpecies(this.currentSpecies.id);this.autoPlayTween?.kill();
     this.phase = 'explore';
     this.introProgress = 1;
     this.fishPos.copy(this.introFishWater);
@@ -708,10 +959,10 @@ export class OceanWorld {
     this.fishYaw = -0.04;
     this.fishPitch = -0.04;
     this.orbitYawOffset = 0;
-    this.orbitPitch = 0.22;
+    this.orbitPitch = 0.324;
     this.callbacks.onWakeBlur(0, 0, 0);
     this.callbacks.onIntroComplete();
-    this.callbacks.onCue('Berenang bebas! Klik tombol ≡ atau Peta di kanan atas.', '#38bdf8');
+    this.callbacks.onCue('Berenang bebas · buka peta', '#38bdf8');
     this.emitHud(true);
   }
 
@@ -780,7 +1031,13 @@ export class OceanWorld {
       };
     };
     return {
+      travel:(id:string)=>this.travel(id),
+      skip:()=>this.skipIntro(),
+      open:(kind:'project'|'publication')=>this.callbacks.onOpenMonument(kind==='project'?{kind,data:this.data.projects[0]}:{kind,data:this.data.publications[0]}),
+      stats:()=>this.profile(),
+      setQuality:(quality:'high'|'medium'|'low')=>this.setQuality(quality),
       getState: () => ({
+        fps:this.currentFps,calls:this.renderer.info.render.calls,triangles:this.renderer.info.render.triangles,quality:this.data.settings.quality,land:this.running,slow:this.slowUntil>performance.now(),race:this.race.progress,
         phase: this.phase,
         weather: this.weather.state.id,
         stormAmt: this.weather.state.stormAmt,
@@ -868,11 +1125,38 @@ export class OceanWorld {
     };
   }
 
-  public setQuality(q: 'high' | 'medium' | 'low'): void {
+  public get diagnostics(){
+    const {width,height}=this.renderer.domElement
+    return {auto:this.autoQuality,fps:this.currentFps,width,height,quality:this.data.settings.quality}
+  }
+
+  public enableAdaptiveQuality(){
+    this.autoQuality=true
+    this.limitedFrames=0
+  }
+
+  public setQuality(q: 'high' | 'medium' | 'low', adaptive=false): void {
+    this.autoQuality=adaptive
     this.data.settings.quality = q;
-    const maxDpr = q === 'low' ? 1.15 : q === 'medium' ? 1.4 : 1.75;
+    const n=q==='high'?192:q==='medium'?148:112
+    this.water.geometry.dispose();this.water.geometry=new THREE.PlaneGeometry(660,660,n,n)
+    if(!adaptive)this.sunLight.castShadow=q!=='low'
+    this.biosphere.range=q==='low'?49:q==='medium'?61:78
+    for(const m of this.reefWorld.root.children)if(m instanceof THREE.InstancedMesh){
+      m.userData.capacity??=m.count;m.count=Math.floor(m.userData.capacity*(q==='low'?.38:q==='medium'?.7:1))
+    }
+    const maxDpr = q === 'low' ? .74 : q === 'medium' ? 1.05 : 1.65;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
+    if(adaptive){
+      // Keep the same render target and lighting defines during play. Changing
+      // shadow support or output color space recompiles every visible material.
+      this.composer?.setPixelRatio(this.renderer.getPixelRatio())
+      if(this.bloomPass)this.bloomPass.enabled=q!=='low'
+      return
+    }
     this.renderer.shadowMap.enabled = q !== 'low';
+    this.sunLight.shadow.mapSize.setScalar(q==='high'?2048:1024);
+    this.renderer.shadowMap.needsUpdate=q!=='low';
     const w = Math.max(1, this.container.clientWidth || window.innerWidth);
     const h = Math.max(1, this.container.clientHeight || window.innerHeight);
     this.setupComposer(q, w, h);
@@ -902,7 +1186,10 @@ export class OceanWorld {
     const zone = OCEAN_ZONES.find((z) => z.id === zoneId);
     if (!zone) return;
     this.audio.unlock();
+    this.stopRace()
+    if(this.running){this.respawnToLagoon()}
     if (this.phase !== 'explore') this.skipIntro();
+    if(this.inCave&&zoneId!=='cave'&&this.fishPos.x>157)this.travel('exit')
     this.autopilotGoal = zone;
     this.autopilotAvoidSign = 0;
     this.callbacks.onCue(`Berenang ke ${zone.label}...`, zone.color);
@@ -918,7 +1205,7 @@ export class OceanWorld {
   }
 
   public interactNearest(): void {
-    if (this.nearbyMonument) {
+    if (this.nearbyMonument&&!this.racing) {
       this.audio.playBubble(0.16);
       this.callbacks.onOpenMonument(this.nearbyMonument);
     }
@@ -934,8 +1221,9 @@ export class OceanWorld {
 
   public resetCoins(): void {
     this.coins = 0;
-    this.xp = 0;
+    this.manualSpecies=false;this.missions.clear();this.xp = 0;
     this.syncSpecies(false);
+    this.persist();
     this.reefWorld.resetCoins();
     this.emitHud(true);
   }
@@ -948,29 +1236,29 @@ export class OceanWorld {
     let blink = 0;
 
     // 1. Oyen runs naturally from beach end of pier (x=17.5 -> 0.48), crouches briefly, nudges fish!
-    const catRunStart = 17.5;
-    const catStopX = 1.9;
+    const catRunStart = 2.12;
+    const catStopX = .72;
     let catX = catRunStart;
     if (p < 0.36) {
       const t = p / 0.36;
       catX = THREE.MathUtils.lerp(catRunStart, catStopX, t * t * (3 - 2 * t));
-      catState = 'run';
+      catState = 'stalk';
       catPhase = catRunStart - catX; // displacement drives real gallop cycle (ZERO sliding!)
-      if (catPhase - this.lastCatStep > 2.3) {
+      if (catPhase - this.lastCatStep > .39) {
         this.lastCatStep = catPhase;
         this.audio.playCatStep();
       }
     } else if (p < 0.45) {
-      catX = THREE.MathUtils.lerp(catStopX, 1.55, (p - 0.36) / 0.09);
+      catX = THREE.MathUtils.lerp(catStopX,.62,THREE.MathUtils.smoothstep(p,.36,.45));
       catState = 'crouch';
       catPhase = (p - 0.36) / 0.09;
     } else if (p < 0.56) {
       const t = (p - 0.45) / 0.11;
-      catX = t < 0.42 ? THREE.MathUtils.lerp(1.55, 0.38, t / 0.42) : THREE.MathUtils.lerp(0.38, -0.35, (t - 0.42) / 0.58);
+      catX=.62-.59*THREE.MathUtils.smoothstep(t,0,.4)-.35*THREE.MathUtils.smoothstep(t,.4,1);
       catState = 'lunge';
       catPhase = t;
     } else {
-      catX = -0.62;
+      catX = -.32;
       catState = 'watch';
       catPhase = 1;
     }
@@ -979,8 +1267,8 @@ export class OceanWorld {
 
     // 2. Stranded fish -> bumped off edge -> dive into rolling waves -> wake underwater!
     if (p < 0.49) {
-      this.fishPos.set(this.introFishStart.x, deckY + 0.32, 0);
-      this.fishYaw = 0.08 + Math.sin(time * 0.9) * 0.06;
+      this.fishPos.set(this.introFishStart.x, deckY + 0.27, 0);
+      this.fishYaw = .98+Math.sin(time*1.4)*.036;
       this.fishPitch = 0;
       fishMode = 'flop';
       this.phase = 'intro';
@@ -988,9 +1276,9 @@ export class OceanWorld {
       const t = (p - 0.49) / 0.28;
       const x = THREE.MathUtils.lerp(this.introFishStart.x, -5.0, t);
       const z = THREE.MathUtils.lerp(0.0, -2.2, t);
-      const arcY = (1 - t) * (1 - t) * (deckY + 0.32) + 2 * (1 - t) * t * 6.8 + t * t * -0.4;
+      const arcY = (1 - t) * (1 - t) * (deckY + 0.27) + 2 * (1 - t) * t * 4.38 + t * t * -0.4;
       this.fishPos.set(x, arcY, z);
-      this.fishYaw = THREE.MathUtils.lerp(1.22, 1.48, t);
+      this.fishYaw = THREE.MathUtils.lerp(.98,1.37,t);
       this.fishPitch = THREE.MathUtils.lerp(0.32, -0.92, t);
       fishMode = 'fall';
       this.phase = 'intro';
@@ -1019,45 +1307,46 @@ export class OceanWorld {
 
     if (p >= 0.49 && !this.bumpTriggered) {
       this.bumpTriggered = true;
-      this.camShake = 0.55;
+      this.camShake = 0.105;
       this.audio.playCatBump();
-      this.callbacks.onCue('MEONG! Diseruduk si Oyen!', '#fb923c');
+
     }
     if (p >= 0.755 && !this.splashTriggered) {
       this.splashTriggered = true;
-      this.camShake = 0.48;
+      this.camShake = 0.145;
       this.audio.playSplash(1.1);
       this.triggerSplashCrown(-5.0, -2.2);
       this.spawnBurst(new THREE.Vector3(-5.0, -0.65, -2.2), 28, 3.8, 0.6);
-      this.callbacks.onCue('BYUR!!', '#67e8f9');
+
     }
     if (p >= 0.895 && !this.wakeNotified) {
       this.wakeNotified = true;
-      this.callbacks.onCue('Kesadaranmu kembali di dasar lautan...', '#bae6fd');
+
     }
 
-    this.heroFish.root.visible = true;
+    this.heroFish.root.visible = true;this.heroFish.root.scale.setScalar(2.6-1.6*THREE.MathUtils.smoothstep(p,.63,.82));
     this.heroFish.root.position.copy(this.fishPos);
     this.heroFish.root.rotation.order = 'YXZ';
-    this.heroFish.root.rotation.set(this.fishPitch, this.fishYaw, 0);
+    this.heroFish.root.rotation.set(this.fishPitch,this.fishYaw,0);
     this.heroFish.update(time, p > 0.49 ? 10 : 1, 0, fishMode, blink);
     this.orangeCat.update(time, catState, catPhase);
 
     if (p < 0.49) {
       const t = p / 0.49;
-      this.tmpVecA.set(THREE.MathUtils.lerp(-8.2, -5.2, t), THREE.MathUtils.lerp(5.2, 3.8, t), THREE.MathUtils.lerp(9.2, 4.8, t));
-      this.tmpVecB.set(THREE.MathUtils.lerp(5.2, 0.6, t), deckY + 1.1, 0);
+      const tall=this.camera.aspect<.85,s=THREE.MathUtils.smoothstep(t,0,1)
+      this.tmpVecA.set(THREE.MathUtils.lerp(tall?-4.7:-2.34,-1.67,s),deckY+1.46-.54*s,THREE.MathUtils.lerp(tall?4.58:3.6,tall?3.7:2.42,s))
+      this.tmpVecB.set(THREE.MathUtils.lerp(tall?.02:-.78,-.31,s),deckY+THREE.MathUtils.lerp(tall?1.27:.64,.5,s),THREE.MathUtils.lerp(tall?0:-.78,0,s));
     } else if (p < 0.77) {
       const t = (p - 0.49) / 0.28;
-      this.tmpVecA.set(THREE.MathUtils.lerp(-4.8, -9.2, t), THREE.MathUtils.lerp(3.6, 2.0, t), THREE.MathUtils.lerp(4.0, 3.4, t));
+      this.tmpVecA.set(THREE.MathUtils.lerp(-1.67, -7.2, t), THREE.MathUtils.lerp(deckY+.92, 2.0, t), THREE.MathUtils.lerp(this.camera.aspect<.85?3.7:2.42, 3.4, t));
       this.tmpVecB.copy(this.fishPos);
     } else {
       const t = (p - 0.77) / 0.23;
       const e = 1 - Math.pow(1 - t, 3);
       this.tmpVecA.set(
-        THREE.MathUtils.lerp(-9.2, this.introFishWater.x - 1.2, e),
-        THREE.MathUtils.lerp(1.4, this.introFishWater.y + 1.5, e),
-        THREE.MathUtils.lerp(3.2, this.introFishWater.z + 7.2, e)
+        THREE.MathUtils.lerp(-7.2, this.introFishWater.x -.06, e),
+        THREE.MathUtils.lerp(2.0, this.introFishWater.y + .64, e),
+        THREE.MathUtils.lerp(3.4, this.introFishWater.z + (this.camera.aspect<.85?2.3:1.73), e)
       );
       this.tmpVecB.copy(this.fishPos).add(this.tmpVecD.set(0, 0.15, -3.5 * e));
     }
@@ -1285,7 +1574,24 @@ export class OceanWorld {
     const localWaveY = waveHeightAt(this.fishPos.x, this.fishPos.z, time, wParams);
     const floorNow = seabedHeight(this.fishPos.x, this.fishPos.z);
 
-    if (surfaceHit && this.fishVel.y <= 0.35) {
+    const p=this.fishPos
+    const ladder=Math.abs(p.x+2.5)<2&&Math.abs(p.z)<1.6&&p.y>-.95
+    if(!this.running&&!this.racing&&!this.autopilotGoal&&((ladder&&vertical>.1)||floorNow>-.38||surfaceHit?.kind==='pier')){
+      this.running=true;this.callbacks.onCue('Berjalan · lompat ke laut','#ffcf83')
+      if(ladder){p.x=-.55;p.y=2.65}
+    }
+    if(this.running){
+      const deck=p.x>=-1.9&&p.x<25&&Math.abs(p.z)<2.22
+      const porch=(p.x>=25.55?Math.abs(p.z-25)<9:Math.abs(p.z-25)<3.88)&&p.x>19.65&&p.x<38
+      p.y=deck?Math.max(2.65,floorNow):porch?Math.max(floorNow,Math.min(4.45,.52+(p.x-20)*.71)):floorNow
+      this.fishVel.set(-Math.sin(this.fishYaw),0,-Math.cos(this.fishYaw)).multiplyScalar(swimFwd*(dash?7:4))
+      if(p.y<-.38||this.autopilotGoal||(vertical>.1&&!ladder&&deck&&p.x<1.5)){
+        this.running=false
+        if(deck){p.set(-4,1.6,0);this.fishVel.set(-5,2,0)}
+        else {p.y=Math.max(-.65,p.y);this.fishVel.y=-2}
+        this.audio.playSplash(.8)
+      }
+    }else if (surfaceHit && this.fishVel.y <= 0.35) {
       this.strandedOn = surfaceHit.kind;
       this.fishPos.y = surfaceHit.topY + 0.42 * sp.scale;
       this.fishVel.y = 0;
@@ -1336,11 +1642,12 @@ export class OceanWorld {
     const inDeep = depth > 22;
     const pressureMul = inDeep ? 0.88 : 1.0;
     const maxSpeed = (dash ? 22.5 : 13.0) * sp.speedMul * pressureMul * (this.stingTimer > 0 ? 0.52 : 1.0);
-    const accel = (dash ? 34 : 21) * sp.speedMul;
+    const cruising=!dash&&!this.autopilotGoal&&!this.running&&sp.level<=2;
+    const accel = (dash ? 34 : cruising?10.5:21) * sp.speedMul;
     const forwardX = -Math.sin(this.fishYaw);
     const forwardZ = -Math.cos(this.fishYaw);
 
-    if (this.strandedOn === 'none') {
+    if (!this.running && this.strandedOn === 'none') {
       if (this.fishPos.y > localWaveY + 0.22) {
         this.airborne = true;
         this.fishVel.y -= 16.5 * dt;
@@ -1361,7 +1668,7 @@ export class OceanWorld {
           this.fishVel.z += this.weather.state.windZ * this.weather.state.windStrength * 0.72 * surfaceCurrentFactor * dt;
         }
         if (inDeep && Math.abs(vertical) < 0.1) {
-          this.fishVel.y -= 0.48 * dt; // subtle deep-sea pressure sink!
+          this.fishVel.y -= 0.048 * dt; // subtle deep-sea pressure sink!
         }
 
         // Breach leap above waves!
@@ -1405,23 +1712,26 @@ export class OceanWorld {
         this.inVortex = true;
         // Tangential whirlpool swirl + slight pull toward abyss!
         const ang = Math.atan2(this.fishPos.z, this.fishPos.x);
-        this.fishVel.x += -Math.sin(ang) * 28 * tStorm * dt;
+        this.fishVel.x += (Math.cos(ang)*30-Math.sin(ang)*28)*tStorm*dt
+        this.fishVel.z += Math.sin(ang)*30*tStorm*dt
         this.fishVel.z += Math.cos(ang) * 28 * tStorm * dt;
         this.fishVel.y -= 4.5 * tStorm * dt;
         this.camShake = Math.max(this.camShake, tStorm * 0.25);
 
         if (radialDist > VORTEX_CAPTURE_RADIUS) {
           this.vortexCaptureTimer += dt;
-          if (this.vortexCaptureTimer > 0.65) {
+          if (this.vortexCaptureTimer > 0.48) {
             this.vortexCaptureTimer = 0;
             this.inVortex = false;
             this.vortexStrength = 0;
             this.audio.playVortexWhoosh();
             this.fishPos.set(CAVE_CENTER.x - 1, CAVE_FLOOR_Y + 8.5, CAVE_CENTER.z + 3);
+            this.camPosSmooth.copy(this.fishPos).add(new THREE.Vector3(0,2,6))
+            this.camLookSmooth.copy(this.fishPos)
             this.fishVel.set(2, 0, -4);
             this.fishYaw = Math.atan2(-4, 11);
             this.visitedZones.add('cave');
-            this.callbacks.onCue('Terseret pusaran badai masuk ke Goa Bawah Laut Rahasia! Ikuti cahaya biru untuk keluar.', '#f472b6');
+            this.callbacks.onCue('Goa rahasia · ikuti cahaya biru', '#f472b6');
           }
         }
       } else {
@@ -1435,7 +1745,37 @@ export class OceanWorld {
     }
 
     // Integrate position
-    this.fishPos.addScaledVector(this.fishVel, dt);
+    if(this.racing){
+      this.fishYaw=this.race.step(dt,rawIn.turn,rawIn.fwd,dash,p)
+      this.fishVel.setScalar(0);this.orbitYawOffset=0
+      if(this.race.progress>=1){
+        const ms=Math.round(performance.now()-this.race.start),species=sp.id;this.stopRace()
+        this.complete('race')
+        window.dispatchEvent(new CustomEvent('ocean-finish',{detail:{ms,species}}))
+      }
+    }else if(this.running){
+      const oldX=p.x,oldZ=p.z
+      p.addScaledVector(this.fishVel,dt)
+      // Slide along the two stair rails and the desks. Entry stays open from the beach.
+      if(oldX>19.7 && oldX<37.9 && Math.abs(oldZ-25)<(oldX<25.7?3.65:9)){
+        if(p.x>=19.7){
+          if(p.x<25.7 && Math.abs(oldZ-25)>3.46)p.x=Math.max(25.7,oldX)
+          const half=p.x<25.7?3.45:8.68
+          p.z=THREE.MathUtils.clamp(p.z,25-half,25+half)
+          p.x=Math.min(36.72,p.x)
+          for(const [x,z,w,d] of [[33,19.75,.87,2.08],[33,30.25,.87,2.08],[29.2,18,.62,.84],[29.2,20.36,.62,.84],[29.2,22.72,.62,.84],[29.2,28.3,.62,.84],[34.9,23.65,.62,.84],[34.9,26.35,.62,.84]])if(Math.abs(p.z-z)<d&&Math.abs(p.x-x)<w){
+            if(Math.abs(oldX-x)>=w)p.x=oldX
+            else p.z=oldZ
+          }
+        }
+      }
+    }else this.fishPos.addScaledVector(this.fishVel, dt);
+    if(dash&&!this.running&&!this.racing&&this.fishVel.length()>9&&performance.now()>this.boomReady&&p.distanceTo(this.race.barrel)<2.8){
+      this.slowUntil=performance.now()+1490;this.boomReady=this.slowUntil+5500
+      this.race.shock.position.copy(this.race.barrel);this.race.shock.lookAt(this.camera.position)
+      this.fishVel.multiplyScalar(-1.48);this.fishVel.y=11;this.camShake=1.3;this.audio.playThunderDelayed(4,1)
+      this.spawnBurst(p,80,14,6)
+    }
 
     // ── Real Solid Obstacle Collision (ZERO pass-through!) ──
     // When resting ON TOP of a pier/boat/shipwreck deck, skip that deck's own underside hull OBB so large species (whale) sit naturally on wood without hovering!
@@ -1447,7 +1787,7 @@ export class OceanWorld {
           : this.strandedOn === 'pier'
             ? 'pier-deck-underside'
             : this.liftoffSkipHullId;
-    const colRes = this.colliders.resolve(this.fishPos, this.fishVel, sp.radius, skipHullId);
+    const colRes = this.running||this.racing?{collided:false}:this.colliders.resolve(this.fishPos, this.fishVel, sp.radius, skipHullId);
     if (colRes.collided && this.fishVel.length() > 3) {
       this.camShake = Math.max(this.camShake, 0.14);
     }
@@ -1455,7 +1795,7 @@ export class OceanWorld {
     // Floor & Cave Ceiling bounds
     const floorAfter = seabedHeight(this.fishPos.x, this.fishPos.z);
     const minY = this.strandedOn === 'none' ? floorAfter + Math.max(0.85, sp.radius * 0.9) : floorAfter + 0.32;
-    if (this.fishPos.y < minY) {
+    if (!this.running&&!this.racing&&this.fishPos.y < minY) {
       this.fishPos.y = minY;
       this.fishVel.y = Math.max(0, this.fishVel.y);
     }
@@ -1469,15 +1809,23 @@ export class OceanWorld {
     this.fishPitch = THREE.MathUtils.lerp(this.fishPitch, targetPitch, Math.min(1, dt * 8));
 
     const speed = this.fishVel.length();
+    if(this.boundaryWarn&&this.fishPos.y> -6)this.orbitPitch=Math.max(this.orbitPitch,.55)
     const animMode: FishAnimMode = this.stingTimer > 0 ? 'stun' : this.strandedOn !== 'none' ? 'flop' : 'swim';
     this.heroFish.root.position.copy(this.fishPos);
     this.heroFish.root.rotation.order = 'YXZ';
-    this.heroFish.root.rotation.set(this.fishPitch, this.fishYaw, 0);
-    this.heroFish.update(time, speed, this.turnRate, animMode, 0);
+    const spin=Math.max(0,Math.min(1,(this.slowUntil-performance.now())/1400))
+    const pause=1-THREE.MathUtils.smoothstep(speed,.15,2.6)
+    const inspect=this.cameraMode==='third'&&!this.racing&&sp.level<=2&&this.strandedOn==='none'
+    this.surveyYaw=THREE.MathUtils.lerp(this.surveyYaw,inspect?-pause*(1.20+Math.sin(time*.68)*.115):0,1-Math.exp(-dt*(speed>.8?6:2.4)))
+    this.heroFish.root.rotation.set(this.fishPitch, this.fishYaw+this.surveyYaw, spin*2*Math.PI);
+    this.coast.player.root.visible=this.running&&this.firstPersonBlend<.86
+    this.coast.player.root.position.copy(p);this.coast.player.root.rotation.y=this.fishYaw
+    this.coast.player.move(time,Math.min(1,speed/4))
+    this.heroFish.root.scale.setScalar(1);this.heroFish.update(time, speed, this.turnRate, animMode, 0);
 
     // Fish headlamp light turns on automatically in dark deep trench & secret cave (softened inside cave so gold coins stay crisp!)
     this.fishHeadlamp.position.copy(this.fishPos).addScaledVector(this.tmpVecD.set(forwardX, 0.4, forwardZ), 2.0);
-    this.fishHeadlamp.intensity = this.inCave ? 16 : depth > 18 ? Math.min(48, (depth - 18) * 3.2) : 0;
+    this.fishHeadlamp.intensity = this.inCave ? 10 : depth > 18 ? Math.min(16, (depth - 18) * 3.2) : 0;
 
     // Update Wildlife ecosystem interactions (Jellyfish sting, Predators chase/flee, Edible baitfish!)
     const eco = this.wildlife.update(time, dt, this.fishPos, sp.predatorImmune, this.weather.state.nightAmt, this.weather.state.stormAmt);
@@ -1490,7 +1838,8 @@ export class OceanWorld {
       this.weather.state,
       this.fog.color,
       this.fog.near,
-      this.fog.far
+      this.fog.far,
+      this.camera.position
     );
     if (eco.preyEaten > 0) {
       this.addXpAndCoins(eco.preyEaten * 5, 0);
@@ -1517,7 +1866,12 @@ export class OceanWorld {
         this.callbacks.onCue(`Biota Baru: ${bioRes.newlyDiscovered.nameId} (${disc}/${total})`, '#2dd4bf');
       }
     }
-    this.chasedByPredator = false;
+    if(eco.chasedByPredator&&!this.chasedByPredator){this.callbacks.onCue('Hiu mendekat · segera mengelak','#ff9866');this.audio.playWhaleSong()}
+    this.chasedByPredator=eco.chasedByPredator
+    if(eco.predatorPush&&!this.racing){this.fishVel.addScaledVector(eco.predatorPush,13);this.camShake=.5;this.spawnBurst(p,24,4,2)}
+    if(this.activeZone?.id==='profile'&&p.z< -22)this.complete('reef')
+    if(this.inCave)this.complete('cave')
+    for(const n of [25,50,100])if(this.biosphere.getDiscoveredCount()>=n)this.complete('bio'+n)
 
     // Collect spinning Golden Ocean Coins!
     const pickupR = 2.4 + sp.radius * 0.85;
@@ -1536,19 +1890,27 @@ export class OceanWorld {
     // Smooth camera switch: 3P <-> 1P
     const targetBlend = this.cameraMode === 'first' ? 1 : 0;
     this.firstPersonBlend = THREE.MathUtils.lerp(this.firstPersonBlend, targetBlend, Math.min(1, dt * 7.5));
-    this.heroFish.root.visible = this.firstPersonBlend < 0.86;
+    this.heroFish.root.visible = !this.running&&this.firstPersonBlend < 0.86;
 
-    const totalYaw = this.fishYaw + this.orbitYawOffset;
-    const distScaled = this.camDist * (0.88 + sp.scale * 0.25) * (this.camera.aspect < 0.8 ? 1.18 : 1.0);
+    const follow=inspect&&this.camera.aspect>.82?-.38*(1-pause):0
+    const totalYaw = this.fishYaw + this.orbitYawOffset+Math.sin(spin*Math.PI)*1.55+follow;
+    const veranda=this.running&&Math.abs(p.z-25)<10?THREE.MathUtils.smoothstep(p.x,19.7,25.55):0
+    const framing=sp.level<=2&&!this.running ? 1-THREE.MathUtils.smoothstep(p.distanceToSquared(this.observationPoint),6,60):0
+    const distScaled = framing*1.32+(this.running?THREE.MathUtils.lerp(this.camDist*1.17*(this.camera.aspect<.8?1.52:1),3.72,veranda):this.camDist * (sp.id==='whale'?3.4:sp.id==='orca'?1.75:sp.level<=2?(sp.level===1?.143:.170)+.031*(1-pause):.89) * (this.camera.aspect < 0.8 ? 1.52 : 1.0));
     const horizDist = Math.cos(this.orbitPitch) * distScaled;
     const vertDist = Math.sin(this.orbitPitch) * distScaled;
     const desiredCamX = this.fishPos.x + Math.sin(totalYaw) * horizDist;
     const desiredCamZ = this.fishPos.z + Math.cos(totalYaw) * horizDist;
     let camX = desiredCamX;
     let camZ = desiredCamZ;
-    let camY = Math.max(seabedHeight(desiredCamX, desiredCamZ) + 1.2, this.fishPos.y + vertDist);
+    let camY = Math.max(seabedHeight(desiredCamX, desiredCamZ) + 1.2, this.fishPos.y + vertDist+(this.running?2.85:0));
+    if(veranda>0){
+      camY=THREE.MathUtils.lerp(camY,Math.min(6.41,p.y+1.85+Math.sin(this.orbitPitch)*.6),veranda)
+      camX=Math.min(camX,37.1)
+    }
+    if(radialDist>980&&p.y>-7)camY=Math.max(camY,6)
     // Pull 3P camera inward smoothly if shipwreck hull, cave walls, or boulders block the line of sight!
-    if (this.firstPersonBlend < 0.85) {
+    if (this.firstPersonBlend < 0.85&&!this.running) {
       const steps = 6;
       for (let s = 1; s <= steps; s++) {
         const t = s / steps;
@@ -1565,10 +1927,27 @@ export class OceanWorld {
       }
     }
     this.tmpVecA.set(camX, camY, camZ);
-    this.tmpVecB.set(this.fishPos.x - Math.sin(this.fishYaw) * 2.0, this.fishPos.y + 0.35, this.fishPos.z - Math.cos(this.fishYaw) * 2.0);
+    this.tmpVecB.set(this.fishPos.x - Math.sin(this.fishYaw) * 2.0, this.fishPos.y + (this.running?1.92-.78*veranda:.12), this.fishPos.z - Math.cos(this.fishYaw) * 2.0);
 
+    if(!this.running&&sp.level<=2){
+      const lead=distScaled*.3,side=(this.camera.aspect<.8?.016:.19)+framing*(this.camera.aspect<.8?.105:.145)
+      this.tmpVecB.set(p.x-Math.sin(totalYaw)*lead+Math.cos(totalYaw)*side*distScaled,p.y+distScaled*(.095+.149*framing),p.z-Math.cos(totalYaw)*lead-Math.sin(totalYaw)*side*distScaled)
+    }
     this.heroFish.root.updateMatrixWorld(true);
-    this.heroFish.eyeAnchor.getWorldPosition(this.tmpVecC);
+    if(framing>0 && (this.observationSubject==='shark'||this.observationSubject==='kelp'||this.observationSubject==='pelagic')){
+      const mobile=this.camera.aspect<.8
+      const whale=this.observationSubject==='pelagic'
+      const distance=(mobile?4.5:3.42)*THREE.MathUtils.clamp(this.camDist/8.4,.7,1.45)
+      const side=mobile?.56:1.36
+      const yaw=this.fishYaw+this.orbitYawOffset
+      const sn=Math.sin(yaw),cs=Math.cos(yaw)
+      const dy=THREE.MathUtils.clamp(this.orbitPitch-.2,-.6,.6)*distance
+      this.tmpVecD.set(p.x+cs*side+sn*distance,p.y+(whale?.28:.75)+dy,p.z-sn*side+cs*distance)
+      this.tmpVecA.lerp(this.tmpVecD,framing)
+      this.tmpVecD.set(p.x+cs*.42-sn*2.6,p.y+(whale?1.1:.95),p.z-sn*.42-cs*2.6)
+      this.tmpVecB.lerp(this.tmpVecD,framing)
+    }
+    this.heroFish.eyeAnchor.getWorldPosition(this.tmpVecC);if(this.running)this.tmpVecC.copy(p).add(new THREE.Vector3(0,1.6,0))
     const lx = -Math.sin(this.fishYaw) * Math.cos(this.fishPitch);
     const ly = Math.sin(this.fishPitch + (this.orbitPitch - 0.22) * -0.5);
     const lz = -Math.cos(this.fishYaw) * Math.cos(this.fishPitch);
@@ -1576,13 +1955,17 @@ export class OceanWorld {
     this.tmpVecD.set(this.tmpVecC.x + lx * 10, this.tmpVecC.y + ly * 10, this.tmpVecC.z + lz * 10);
     this.tmpVecB.lerp(this.tmpVecD, this.firstPersonBlend);
 
-    this.camPosSmooth.lerp(this.tmpVecA, 1 - Math.exp(-(this.firstPersonBlend > 0.7 ? 24 : 7.5) * dt));
-    this.camLookSmooth.lerp(this.tmpVecB, 1 - Math.exp(-(this.firstPersonBlend > 0.7 ? 26 : 9.5) * dt));
+    this.camPosSmooth.lerp(this.tmpVecA, 1 - Math.exp(-(this.firstPersonBlend > 0.7 ? 24 : sp.level<=2?14:7.5) * dt));
+    this.camLookSmooth.lerp(this.tmpVecB, 1 - Math.exp(-(this.firstPersonBlend > 0.7 ? 26 : sp.level<=2?16:9.5) * dt));
     const sx = this.camShake > 0.01 ? (Math.random() - 0.5) * this.camShake * 0.4 : 0;
     this.camera.position.set(this.camPosSmooth.x + sx, this.camPosSmooth.y + sx * 0.6, this.camPosSmooth.z);
     this.camera.lookAt(this.camLookSmooth);
 
     // Active zone check
+    if(radialDist>980&&p.y> -7&&this.firstPersonBlend<.5){
+      this.camera.position.set(p.x+Math.sin(totalYaw)*14,5,p.z+Math.cos(totalYaw)*14)
+      this.camera.lookAt(p.x-Math.sin(this.fishYaw)*12,1,p.z-Math.cos(this.fishYaw)*12)
+    }
     let foundZone: OceanZone | null = null;
     let bestD = Infinity;
     for (const z of OCEAN_ZONES) {
@@ -1603,24 +1986,13 @@ export class OceanWorld {
       this.activeZone = null;
     }
 
-    // Nearest interactable monument / messenger creature!
-    let closest: MonumentPayload | null = null;
-    let closestLabel: string | null = null;
-    let closestDist = 10.5 + sp.radius;
-    for (const m of this.monuments.items) {
-      const d = this.fishPos.distanceTo(m.worldPos);
-      if (d < closestDist) {
-        closestDist = d;
-        closest = m.payload;
-        closestLabel = m.label;
-      }
-    }
-    this.nearbyMonument = closest;
-    this.nearbyPrompt = closestLabel ? `Enter: ${closestLabel}` : null;
+    // Keep the interaction target identical to the marker last presented by emitHud().
   }
 
   private computeNearbyScreenMarkers(): NearbyMarkerScreen[] {
-    if (this.phase !== 'explore' || this.octopus.isShowing()) return [];
+    this.nearbyMonument=null
+    this.nearbyPrompt=null
+    if (this.phase !== 'explore' || this.octopus.isShowing()||this.racing) return [];
     const w = this.container.clientWidth || window.innerWidth;
     const h = this.container.clientHeight || window.innerHeight;
     const list: (NearbyMarkerScreen & { rawD: number })[] = [];
@@ -1628,12 +2000,12 @@ export class OceanWorld {
       const dist = this.fishPos.distanceTo(m.worldPos);
       if (dist > 26) continue;
       this.tmpProj.copy(m.worldPos);
-      this.tmpProj.y += 1.4;
+      this.tmpProj.y += m.id.startsWith('villa-')||m.id==='books'?.64:1.4;
       this.tmpProj.project(this.camera);
       if (this.tmpProj.z > 1 || this.tmpProj.z < -1) continue;
       const sx = (this.tmpProj.x * 0.5 + 0.5) * w;
       const sy = (-this.tmpProj.y * 0.5 + 0.5) * h;
-      if (sx < -40 || sx > w + 40 || sy < -40 || sy > h + 40) continue;
+      if (sx < 0 || sx > w || sy < 0 || sy > h) continue;
       list.push({
         id: m.id,
         label: m.label,
@@ -1649,12 +2021,14 @@ export class OceanWorld {
     // Only show title + Enter badge on the SINGLE closest object when genuinely approached!
     if (list.length > 0 && list[0].rawD < 10.5 + this.currentSpecies.radius) {
       list[0].isPrimary = true;
+      const item=this.monuments.items.find(m=>m.id===list[0].id);
+      if(item){this.nearbyMonument=item.payload;this.nearbyPrompt=item.label}
     }
-    return list.slice(0, 4).map(({ rawD: _r, ...rest }) => rest);
+    return list.filter(m=>m.isPrimary).map(({ rawD: _r, ...rest }) => rest);
   }
 
   private isCameraUnderwater(time: number): boolean {
-    if (this.inCave) return true;
+    if (this.inCave) return this.camera.position.y<0;
     const wy = waveHeightAt(this.camera.position.x, this.camera.position.z, time, this.weather.state.waveParams);
     return this.camera.position.y < wy - 0.04;
   }
@@ -1662,7 +2036,15 @@ export class OceanWorld {
   private updateAtmosphere(time: number): void {
     const camUnderwater = this.isCameraUnderwater(time);
     const ws = this.weather.state;
-    this.renderer.shadowMap.autoUpdate = !camUnderwater;
+    const underwaterShadow=camUnderwater&&!this.inCave&&this.camera.position.y>-37
+    this.renderer.shadowMap.autoUpdate = !camUnderwater&&this.camera.position.length()<100&&this.phase!=='loading'&&!this.running
+    const shadowHz=this.data.settings.quality==='low'?8:24
+    if(underwaterShadow && Math.floor(time*shadowHz)!==this.lastShadow){
+      this.lastShadow=Math.floor(time*shadowHz)
+      this.renderer.shadowMap.needsUpdate=true
+    }
+    if(this.running&&Math.floor(time*20)!==this.lastShadow){this.lastShadow=Math.floor(time*20);this.renderer.shadowMap.needsUpdate=true}
+    if(this.phase==='loading'&&time<.2)this.renderer.shadowMap.needsUpdate=true
     const vortexStorm = this.inCave
       ? 0
       : THREE.MathUtils.clamp((Math.hypot(this.camera.position.x, this.camera.position.z) - (VORTEX_START_RADIUS - 32)) / 52, 0, 1);
@@ -1684,7 +2066,22 @@ export class OceanWorld {
     sk.uLightning.value = ws.lightningFlash;
 
     // Position primary directional sun/moon light matching sky disc
-    this.sunLight.position.copy(ws.sunDir).multiplyScalar(92);
+    const target=this.sunLight.target.position
+    const shadowCamera=this.sunLight.shadow.camera
+    const span=underwaterShadow?20:52
+    if(shadowCamera.right!==span){
+      shadowCamera.left=-span;shadowCamera.right=span
+      shadowCamera.bottom=-span;shadowCamera.top=span
+      shadowCamera.updateProjectionMatrix()
+      this.renderer.shadowMap.needsUpdate=true
+    }
+    if(underwaterShadow){
+      target.set(Math.round(this.camera.position.x/4)*4,-12,Math.round(this.camera.position.z/4)*4)
+      this.sunLight.position.set(-.30,.858,-.415).multiplyScalar(92).add(target)
+    }else{
+      target.set(0,0,0)
+      this.sunLight.position.copy(ws.sunDir).multiplyScalar(92)
+    }
 
     if (!camUnderwater) {
       this.tmpColorA.copy(ws.fogAbove).lerp(this.stormFogColor, vortexStorm * 0.72);
@@ -1713,8 +2110,8 @@ export class OceanWorld {
       }
       this.biomeTintSmoothed.lerp(this.tmpColorB, 0.06);
       this.fog.color.copy(this.biomeTintSmoothed);
-      this.fog.near = THREE.MathUtils.lerp(26, 12, Math.max(tDeep, this.inCave ? 0.45 : 0, ws.nightAmt * 0.28));
-      this.fog.far = THREE.MathUtils.lerp(158, 76, tDeep);
+      this.fog.near = THREE.MathUtils.lerp(2.4, 7.5, Math.max(tDeep, this.inCave ? 0.45 : 0, ws.nightAmt * 0.28));
+      this.fog.far = THREE.MathUtils.lerp(45, 67, tDeep);
       this.scene.background = this.biomeTintSmoothed;
       this.hemiLight.intensity = THREE.MathUtils.lerp(1.4, 0.65, tDeep) * (1 - ws.nightAmt * 0.42) + ws.lightningFlash * 0.85;
       this.sunLight.intensity = this.inCave
@@ -1805,46 +2202,69 @@ export class OceanWorld {
   private tick = (ts: number): void => {
     if (this.disposed) return;
     this.rafId = requestAnimationFrame(this.tick);
-    const dt = Math.min(Math.max((ts - this.lastTs) / 1000, 0.001), 0.05);
+    const elapsed=Math.max((ts-this.lastTs)/1000,.001)
+    const real=Math.min(elapsed,.065)
+    const remaining=this.slowUntil-ts
+    const dt=real*(remaining>1400?0:remaining>0?.25:1)
+    this.race.shock.visible=remaining>0
+    if(remaining>0){
+      const a=1-remaining/1500
+      this.race.shock.scale.setScalar(.3+a*8);this.race.shock.material.opacity=1-a
+    }
+    this.race.flow.map!.offset.x=-this.simTime*.5
     this.lastTs = ts;
     this.simTime += dt;
 
     this.fpsFrames++;
-    this.fpsAcc += dt;
+    this.fpsAcc += elapsed;
     if (this.fpsAcc >= 0.5) {
       this.currentFps = Math.round(this.fpsFrames / this.fpsAcc);
+      if(this.autoQuality&&this.phase==='explore'&&this.data.settings.quality!=='low'){
+        this.limitedFrames=this.currentFps<54?this.limitedFrames+1:Math.max(0,this.limitedFrames-1)
+        if(this.limitedFrames>=4){
+          this.setQuality(this.data.settings.quality==='high'?'medium':'low',true)
+          this.autoQuality=true;this.limitedFrames=0
+        }
+      }
       this.fpsFrames = 0;
       this.fpsAcc = 0;
     }
     if (this.camShake > 0) this.camShake = Math.max(0, this.camShake - dt * 1.5);
 
     if (this.phase === 'loading') {
-      this.orangeCat.root.position.set(17.5, this.pier.deckY, 0);
+      this.heroFish.root.scale.setScalar(2.6);this.orangeCat.root.position.set(2.12, this.pier.deckY, 0);this.heroFish.root.rotation.set(0,.98,0);
       this.orangeCat.update(this.simTime, 'idle', 0);
-      this.heroFish.root.position.set(this.introFishStart.x, this.pier.deckY + 0.32, 0);
+      this.heroFish.root.position.set(this.introFishStart.x, this.pier.deckY + 0.27, 0);
       this.heroFish.update(this.simTime, 0, 0, 'flop', 0);
-      this.camera.position.set(-4.35 + Math.sin(this.simTime * 0.25) * 0.28, 4.12, 4.35);
-      this.camera.lookAt(-0.45, this.pier.deckY + 0.42, 0);
+      const tall=this.camera.aspect<.85
+      this.camera.position.set(tall?-4.7:-2.34,this.pier.deckY+1.46+Math.sin(this.simTime*.55)*.031,tall?4.58:3.6)
+      this.camera.lookAt(tall?.02:-.78,this.pier.deckY+(tall?1.27:.64),tall?0:-.78);
     } else if (this.phase === 'intro' || this.phase === 'waking') {
       this.applyIntroState(this.introProgress, this.simTime, dt);
     } else {
       this.updateExplore(dt, this.simTime);
     }
 
+    this.deckShade.position.set(this.orangeCat.root.position.x-.06,this.pier.deckY+.018,0)
+    this.deckShade.visible=this.orangeCat.root.visible
+    this.fishShade.visible=this.phase==='loading'||(this.phase==='intro'&&this.introProgress<.515)
+    if(this.fishShade.visible)this.fishShade.position.set(this.heroFish.root.position.x,this.pier.deckY+.019,this.heroFish.root.position.z)
     const camUW = this.isCameraUnderwater(this.simTime);
     this.weather.update(this.simTime, dt, this.camera.position, camUW, this.inCave);
     const ws = this.weather.state;
     this.updateAtmosphere(this.simTime);
     this.pier.update(this.simTime, ws.waveParams, ws.nightAmt, ws.windX, ws.windZ);
     this.reefWorld.update(this.simTime, dt, this.fog.color, this.fog.near, this.fog.far, ws.causticMul, ws.godRayMul, ws.nightAmt, ws.lightningFlash, ws.sunColor);
-    this.seaCave.update(this.simTime);
-    this.maelstrom.update(this.simTime, dt);
+    if(this.seaCave.root.visible)this.seaCave.update(this.simTime);
+    if(this.maelstrom.root.visible)this.maelstrom.update(this.simTime, dt);
     if (this.phase !== 'explore') {
       this.wildlife.update(this.simTime, dt, this.fishPos, true, ws.nightAmt, ws.stormAmt);
       this.biosphere.update(this.simTime, dt, this.fishPos, 1.0, true, ws, this.fog.color, this.fog.near, this.fog.far);
     }
+    this.coast.update(this.simTime,ws.waveParams,this.fishPos)
+    this.cull()
     this.monuments.update(this.simTime);
-    this.octopus.update(this.simTime, dt, this.octoCamera);
+    this.octopus.update(this.simTime, elapsed, this.octoCamera);
     this.updateBurstParticles(dt);
 
     this.renderFrame();
@@ -1866,6 +2286,7 @@ export class OceanWorld {
           ? 'Laguna Karang'
           : 'Palung Dalam';
     const deg = (((-this.fishYaw * 180) / Math.PI) % 360 + 360) % 360;
+    const markers=this.computeNearbyScreenMarkers()
     this.callbacks.onHudUpdate({
       phase: this.phase,
       introProgress: this.introProgress,
@@ -1891,7 +2312,7 @@ export class OceanWorld {
       activeZone: this.activeZone,
       nearbyPrompt: this.nearbyPrompt,
       nearbyItem: this.nearbyMonument,
-      markers: this.computeNearbyScreenMarkers(),
+      markers,
       muted: this.audio.isMuted(),
       musicEnabled: this.audio.isMusicEnabled(),
       musicVolume: this.audio.getMusicVolume(),
@@ -1909,7 +2330,11 @@ export class OceanWorld {
 
   private onKeyDown = (e: KeyboardEvent): void => {
     if (this.inputBlocked) return;
-    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLButtonElement || e.target instanceof HTMLAnchorElement) return;
+    if(e.target instanceof HTMLInputElement||e.target instanceof HTMLTextAreaElement||e.target instanceof HTMLSelectElement)return
+    if(e.target instanceof HTMLButtonElement||e.target instanceof HTMLAnchorElement){
+      if(this.phase!=='explore'||!['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyQ','KeyX','ShiftLeft','ShiftRight'].includes(e.code))return
+      e.target.blur()
+    }
     this.keys.add(e.code);
     if (this.phase === 'explore') {
       if (e.code === 'KeyC') this.toggleCameraMode();
@@ -1950,7 +2375,7 @@ export class OceanWorld {
   private onPointerUp = (e: PointerEvent): void => {
     if (!this.dragging) return;
     this.dragging = false;
-    if (this.pointerDownDist < 6 && this.phase === 'explore' && e.target === this.renderer.domElement) {
+    if (!this.racing&&this.pointerDownDist < 6 && this.phase === 'explore' && e.target === this.renderer.domElement) {
       const rect = this.renderer.domElement.getBoundingClientRect();
       this.ndc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       this.ndc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -2011,9 +2436,19 @@ export class OceanWorld {
     window.removeEventListener('wheel', this.onWheel);
     window.removeEventListener('resize', this.onResize);
     document.removeEventListener('visibilitychange', this.onVisibilityChange);
+    for(const group of [this.coast?.root,this.race.root,this.sky,this.water])group?.traverse(m=>{
+      if(m instanceof THREE.Mesh){
+        m.geometry.dispose()
+        if(!Array.isArray(m.material))m.material.dispose()
+      }
+    })
+    this.race.flow.map?.dispose()
     this.pier?.dispose();
     this.heroFish?.dispose();
     this.orangeCat?.dispose();
+    this.deckShade?.geometry.dispose()
+    this.deckShade?.material.map?.dispose()
+    this.deckShade?.material.dispose()
     this.reefWorld?.dispose();
     this.seaCave?.dispose();
     this.maelstrom?.dispose();

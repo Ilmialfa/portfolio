@@ -1,3 +1,4 @@
+import {mergeGeometries as mergeFixed} from 'three/addons/utils/BufferGeometryUtils.js'
 import * as THREE from 'three';
 import { seabedHeight, waveHeightAt, type WeatherWaveParams } from '../noise';
 import type { ColliderRegistry } from '../colliders';
@@ -608,8 +609,8 @@ export function createHarborPierAndBeach(
   const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.09, 4.9, 8), darkWoodMat);
   mast.position.set(0.05, 3.1, 0);
   const sailShape = new THREE.Shape();
-  sailShape.moveTo(0, 0);
-  sailShape.quadraticCurveTo(0.85, 1.5, 0.05, 3.6);
+  sailShape.moveTo(2.08, 0);
+  sailShape.quadraticCurveTo(1.45, 1.55, 0.05, 3.6);
   sailShape.lineTo(0.05, 0);
   const sail = new THREE.Mesh(
     new THREE.ExtrudeGeometry(sailShape, { depth: 0.03, bevelEnabled: false }),
@@ -635,6 +636,25 @@ export function createHarborPierAndBeach(
     getSurfaceY: (time) => waveHeightAt(boatX, boatZ, time, latestWaveParams) + 0.92,
   });
 
+  root.updateMatrixWorld(true)
+  const fixed=new Map<THREE.Material,THREE.Mesh[]>()
+  root.traverse(m=>{
+    if(!(m instanceof THREE.Mesh)||m instanceof THREE.InstancedMesh||m.material.transparent||Array.isArray(m.material))return
+    for(let p:THREE.Object3D|null=m;p;p=p.parent)if(p===boat||p===beamPivot)return
+    if(!fixed.has(m.material))fixed.set(m.material,[])
+    fixed.get(m.material)!.push(m)
+  })
+  for(const [mat,list] of fixed){
+    if(list.length<2)continue
+    const parts=list.map(m=>{
+      const g=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone()
+      g.applyMatrix4(m.matrixWorld);m.removeFromParent()
+      return g
+    })
+    const batch=new THREE.Mesh(mergeFixed(parts),mat)
+    batch.castShadow=batch.receiveShadow=true;root.add(batch)
+    parts.forEach(g=>g.dispose())
+  }
   return {
     root,
     deckY,
@@ -665,7 +685,7 @@ export function createHarborPierAndBeach(
       boat.rotation.z = THREE.MathUtils.clamp(-slopeX * 0.32 + Math.cos(time * 0.92) * 0.03, -0.32, 0.32);
       const glowBoost = 1.0 + nightAmt * 1.45;
       for (let i = 0; i < lanternLights.length; i++) {
-        lanternLights[i].intensity = (15 + Math.sin(time * 3.1 + i * 1.7) * 2.4) * glowBoost;
+        lanternLights[i].intensity = (4 + Math.sin(time * 3.1 + i * 1.7) * 2.4) * glowBoost;
       }
       for (let i = 0; i < lanternHalos.length; i++) {
         const base = i === lanternHalos.length - 1 ? 3.2 : 1.5;

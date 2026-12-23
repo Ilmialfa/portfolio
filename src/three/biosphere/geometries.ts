@@ -52,7 +52,7 @@ export function buildArchetypeGeometry(arch: MarineArchetype): THREE.BufferGeome
       parts.push(prep(dorsal)); dorsal.dispose();
 
       for (const s of [-1, 1]) {
-        const pec = new THREE.BoxGeometry(0.46, 0.04, 0.22);
+        const pec = new THREE.SphereGeometry(1,10,6).scale(.23,.02,.11);
         pec.rotateY(s * 0.42);
         pec.rotateZ(s * -0.18);
         pec.translate(s * 0.28, -0.08, 0.28);
@@ -521,11 +521,11 @@ export function createBiosphereMaterial(arch: MarineArchetype): THREE.ShaderMate
         if (arch == 0 || arch == 1 || arch == 4 || arch == 13) {
           // Carangiform lateral S-wave anchored at head (+Z), strongest toward tail (-Z)
           float tailFactor = clamp((0.55 - p.z) / 1.45, 0.0, 1.3);
-          p.x += sin(t - p.z * 2.5) * amp * tailFactor * tailFactor * 0.95;
+          p.x += sin(t + p.z * 2.8) * amp * mix(tailFactor * tailFactor, smoothstep(0.36,1.0,tailFactor),arch==4?0.86:0.0);
         } else if (arch == 2) {
           // Anguilliform full-body graceful sinusoidal slither (unclamped against narrow eel aspect!)
           float rear = clamp((1.2 - p.z) / 2.4, 0.12, 1.15);
-          p.x += sin(t - p.z * 2.8) * amp * rear * 1.45;
+          p.x += sin(t + p.z * 4.75) * amp * (0.28+rear) * 1.16;
           p.y += cos(t * 0.5 - p.z * 1.6) * amp * rear * 0.28;
         } else if (arch == 3) {
           // Rajiform/Mobuliform traveling wing-flap wave!
@@ -547,7 +547,7 @@ export function createBiosphereMaterial(arch: MarineArchetype): THREE.ShaderMate
           p.xz *= mix(1.0, 1.0 + pulse * 0.22, bellMask);
           p.y -= pulse * 0.08 * bellMask;
           float tentMask = clamp((0.15 - p.y) / 1.6, 0.0, 1.3);
-          p.x += sin(t * 0.85 + p.y * 2.4 + p.z * 3.0) * amp * tentMask * 1.1;
+          p.x += (sin(t * 0.85 + p.y * 2.4 + p.z * 3.0)+0.28*sin(t * 1.7 + p.y * 5.4)) * amp * tentMask * 1.1;
           p.z += cos(t * 0.72 + p.y * 2.2 + p.x * 3.0) * amp * tentMask * 0.95;
         } else if (arch == 7) {
           // Crustacean benthic scuttling legs!
@@ -558,11 +558,12 @@ export function createBiosphereMaterial(arch: MarineArchetype): THREE.ShaderMate
           // Sea turtle figure-eight flipper strokes!
           float wing = smoothstep(0.35, 1.0, abs(p.x)) * smoothstep(-0.2, 0.25, p.z);
           p.y += sin(t) * amp * wing * 1.25;
+          p.z += cos(2.0*t) * amp * wing * .54;
           p.z += cos(t) * amp * wing * 0.38;
         } else if (arch == 9) {
           // Cetacean vertical dorsoventral fluke beats!
           float rear = clamp((0.6 - p.z) / 2.0, 0.0, 1.35);
-          p.y += sin(t - p.z * 1.8) * amp * rear * rear * 1.05;
+          p.y += sin(t + p.z * 1.8) * amp * rear * rear * 1.05;
         } else if (arch == 10) {
           // Seahorse upright hover + fluttering dorsal fin!
           float finMask = step(p.z, -0.1) * step(-0.2, p.y) * step(p.y, 0.35);

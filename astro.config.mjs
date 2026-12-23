@@ -120,6 +120,8 @@ export default defineConfig({
   vite: {
     plugins: [devPortfolioSavePlugin()],
     build: {
+      // Keep small page scripts in external chunks for script-src 'self'.
+      assetsInlineLimit: 0,
       chunkSizeWarningLimit: 600,
       rollupOptions: {
         output: {

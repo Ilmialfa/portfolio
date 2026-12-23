@@ -311,7 +311,17 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         btnRow.append(cancel);
       }
 
-      formBox.append(g, fTech, fSum, fDesc, featWrap, btnRow);
+      const draft=el('aside','admin-card')
+      draft.setAttribute('aria-label','Pratinjau proyek')
+      const preview=()=>{
+        const info=[iLive,iRepo].filter(i=>i.value.trim())
+        const links=info.some(i=>!sanitizeUrl(i.value.trim()))?'Periksa format tautan':info.length+' tautan terisi'
+        draft.replaceChildren(el('small','','Pratinjau draf · '+links),el('h3','',iTitle.value.trim()||'Judul proyek'),
+          el('p','',iSum.value||iDesc.value||'Ringkasan proyek'),el('small','',iTech.value))
+      }
+      formBox.addEventListener('input',preview)
+      preview()
+      formBox.append(g, fTech, fSum, fDesc, featWrap, draft, btnRow);
       panel.append(formBox);
 
       const list = el('div', 'admin-list');
@@ -752,6 +762,11 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     function renderSettings() {
       panel.replaceChildren();
       panel.append(el('h2', '', 'Pengaturan & Cadangan Data'));
+      const urls=[...data.projects.flatMap(p=>[p.liveUrl,p.repoUrl]),...data.publications.map(p=>p.url),...data.socials.map(s=>s.url)].filter(Boolean)
+      const invalid=urls.filter(url=>!sanitizeUrl(url)).length
+      panel.append(
+        el('p','',data.projects.length+' proyek · '+data.publications.length+' publikasi · '+invalid+' format tautan perlu diperiksa'),
+        el('p','','Simpan ke browser mengubah pratinjau 3D lokal. Halaman CV, katalog dan publikasi dibangun dari berkas JSON saat penerbitan. Kode akses hanya berlaku di browser.'))
       const g = el('div', 'field-grid');
       const [fPass, iPass] = fieldInput('Kode Akses Admin (lokal)', data.settings.adminPasscode);
       const [fCam, iCam] = fieldSelect<'third' | 'first'>('Kamera Default Saat Berenang', data.settings.defaultCamera, [
@@ -808,7 +823,13 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         if (!f) return;
         try {
           const parsed = JSON.parse(await f.text());
-          data = validatePortfolioData(parsed);
+          const incoming=validatePortfolioData(parsed)
+          for(const set of [incoming.projects,incoming.publications]){
+            const ids=set.map(item=>item.id)
+            if(ids.some(id=>!/^[a-z0-9_-]+$/i.test(id))||new Set(ids).size!==ids.length)throw Error('Periksa ID kosong, ganda atau tidak cocok untuk alamat halaman.')
+          }
+          if(!confirm('Ganti draf di browser? Proyek '+data.projects.length+' → '+incoming.projects.length+', publikasi '+data.publications.length+' → '+incoming.publications.length+', kepanitiaan '+data.committees.length+' → '+incoming.committees.length+'.'))return
+          data=incoming
           persist('Data JSON berhasil diimpor!');
           renderSettings();
         } catch (err) {

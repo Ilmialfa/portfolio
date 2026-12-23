@@ -1,0 +1,44 @@
+body:has(.logbook){background:#f7efd9;color:#2d2216;border-top:9px solid #805632;overflow-wrap:anywhere}
+.logbook{max-width:1056px;margin:auto;padding:0 clamp(20px,5vw,52px);line-height:1.74}
+.logbook header,.logbook footer,.logbook nav,.logbook .links{display:flex;align-items:center;gap:12px 25px;flex-wrap:wrap}
+.logbook header,.logbook footer{padding:1.45rem 0;border-bottom:1px solid #c8ad83;justify-content:space-between}
+.logbook footer{margin-top:5rem;border-top:1px solid #c8ad83}
+.logbook a,.logbook button{color:#00594d;font-weight:700;font-size:14px;cursor:pointer}
+.logbook a:hover{text-decoration:underline;text-underline-offset:5px}
+.logbook .home,.logbook h1,.logbook h2,.logbook h3{font-family:'Fraunces Variable',Georgia,serif;font-weight:510;line-height:1.09;letter-spacing:-.025em;text-wrap:balance}
+.logbook .home{font-size:23px}.logbook h1{font-size:clamp(38px,6vw,82px);margin:.28em 0}
+.logbook .note h1{font-size:clamp(32px,4.5vw,62px)}
+.logbook h2{margin:2.2em 0 .6em;font-size:clamp(28px,3vw,40px)}
+.logbook h3,.logbook h3 a{font-size:clamp(20px,2vw,26px);font-weight:530;color:#3f2516;margin:0 0 8px}
+.logbook p{max-width:76ch;color:#54432f;margin:.6em 0}
+.logbook .eyebrow{margin:3rem 0 .7rem;letter-spacing:.145em;color:#82502b;font-size:12px;text-transform:uppercase;font-weight:800}
+.logbook article,.logbook li{padding:1.35rem 0;border-top:1px solid #cdb896}
+.logbook li{padding:.65rem 0}.logbook ul{list-style:none;padding:0}
+.logbook small{font-size:13px;font-weight:650;color:#7f4a26}.logbook .links{margin:16px 0}
+.logbook button,.logbook .cta{padding:12px 19px;background:#07574d;border:0;border-radius:7px;color:#fff9dd}
+.logbook .catalogue{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 2.35rem}
+.logbook input{padding:16px;border:1px solid #a88757;background:#fffaea;font-size:16px;width:min(100%,36rem);border-radius:6px;margin:1.25rem 0}
+.logbook .note{padding:1rem 0 3rem;min-height:55vh}.logbook .note>p{font-size:18px}
+.logbook .example{border-left:4px solid #ad8049;background:#fffaed;padding:1rem 1.5rem;margin:2rem 0}
+.logbook .example h2{margin:.5rem 0;font-size:25px}.logbook summary{cursor:pointer;color:#07574d;font-weight:650}
+.logbook [hidden]{display:none!important}
+@media(max-width:660px){.logbook .catalogue{display:block}.logbook nav{gap:15px}.logbook .eyebrow{margin-top:2rem}}
+@media print{body:has(.logbook){background:white;border:0}.logbook{font-size:10pt;line-height:1.35;padding:0}.logbook article,.logbook li{break-inside:avoid;padding:.55rem 0}.logbook h1{font-size:29pt}.logbook h2{font-size:18pt;margin:1rem 0;break-after:avoid}.logbook h3,.logbook h3 a{font-size:12pt}.logbook header,.logbook button,.logbook .noprint,.logbook nav,.logbook .brief-hide,.logbook.brief .archive{display:none}.logbook a{color:inherit;font-size:10pt}.logbook .catalogue{display:block}.logbook .eyebrow{margin-top:0} .logbook footer{margin-top:1rem}}
+.logbook .example label,.logbook .example output{display:block;margin:12px 0}
+.logbook select{padding:8px 12px;font:inherit;color:#47290c;border:1px solid #be9464;border-radius:5px;background:#fff6df}
+.logbook .shoal{display:flex;gap:9px 15px;flex-wrap:wrap;padding:24px 16px;background:#0b575f;border-radius:10px}
+.logbook .shoal i{background:linear-gradient(90deg,#ff8e4a 30%,#fffae9 30% 48%,#ff8e4a 48%);border-radius:55% 46%;height:20px;width:33px;position:relative}
+.logbook .shoal i:before{content:'';position:absolute;right:-7px;top:4px;border:7px solid transparent;border-right:10px solid #ffad56}
+.logbook .shoal i:after{content:'';position:absolute;left:5px;top:6px;background:#2b180c;border-radius:50%;width:4px;height:4px}
+@media screen{
+ html[data-cabin=night] body:has(.logbook){background:#2f1b12;color:#fff0cc;border-top-color:#be8244}
+ html[data-cabin=night] .logbook :is(.home,h3,h3 a,p){color:#fbe6c6}
+ html[data-cabin=night] .logbook :is(.eyebrow,small){color:#f2bd82}
+ html[data-cabin=night] .logbook :is(a,summary){color:#86e0cd}
+ html[data-cabin=night] .logbook .example{background:#462817}
+ html[data-cabin=night] .logbook :is(header,article,li,footer){border-color:#805833}
+}
+
+@media screen{.logbook .filtered{display:none}}
+@media print{.logbook .role-filter{display:none}}
+.logbook .role-filter output{margin-left:.65rem}
