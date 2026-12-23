@@ -469,8 +469,7 @@ export class OceanWorld {
       alpha: false,
       preserveDrawingBuffer: false,
     });
-    const maxDpr = quality === 'low' ? .85 : quality === 'medium' ? 1.12 : 1.65;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
+    this.renderer.setPixelRatio(this.renderRatio(quality,width,height))
     this.renderer.setSize(width, height);
     this.renderer.setClearColor('#0c1428', 1);
     this.renderer.shadowMap.enabled = quality !== 'low';
@@ -1123,6 +1122,12 @@ export class OceanWorld {
     };
   }
 
+  // Keep post-processing targets within a pixel budget, including when rotating a phone.
+  private renderRatio(q:'low'|'medium'|'high',width:number,height:number){
+    const budget=q==='low'?920000:q==='medium'?2150000:this.autoQuality?4147200:8294400
+    return Math.min(window.devicePixelRatio||1,q==='low'?.84:q==='medium'?1.25:2,Math.sqrt(budget/Math.max(1,width*height)),this.renderer.capabilities.maxTextureSize/Math.max(width,height))
+  }
+
   public get diagnostics(){
     const {width,height}=this.renderer.domElement
     return {auto:this.autoQuality,fps:this.currentFps,width,height,quality:this.data.settings.quality}
@@ -1131,6 +1136,7 @@ export class OceanWorld {
   public enableAdaptiveQuality(){
     this.autoQuality=true
     this.limitedFrames=0
+    this.onResize()
   }
 
   public setQuality(q: 'high' | 'medium' | 'low', adaptive=false): void {
@@ -1143,8 +1149,7 @@ export class OceanWorld {
     for(const m of this.reefWorld.root.children)if(m instanceof THREE.InstancedMesh){
       m.userData.capacity??=m.count;m.count=Math.floor(m.userData.capacity*(q==='low'?.38:q==='medium'?.7:1))
     }
-    const maxDpr = q === 'low' ? .74 : q === 'medium' ? 1.05 : 1.65;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
+    this.renderer.setPixelRatio(this.renderRatio(q,this.container.clientWidth||innerWidth,this.container.clientHeight||innerHeight))
     if(adaptive){
       // Keep the same render target and lighting defines during play. Changing
       // shadow support or output color space recompiles every visible material.
@@ -2434,10 +2439,11 @@ export class OceanWorld {
     this.camera.updateProjectionMatrix();
     this.octoCamera.aspect = w / h;
     this.octoCamera.updateProjectionMatrix();
+    this.renderer.setPixelRatio(this.renderRatio(this.data.settings.quality,w,h))
     this.renderer.setSize(w, h);
     this.composer?.setPixelRatio(this.renderer.getPixelRatio());
     this.composer?.setSize(w, h);
-    this.bloomPass?.setSize(w, h);
+    // Composer resizes all active passes at the effective pixel ratio.
   };
 
   private onVisibilityChange = (): void => {

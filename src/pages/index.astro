@@ -940,7 +940,7 @@ const initialDesc = seedData.profile.tagline;
         }
 
         const diag=world?.diagnostics
-        if(diag)menuTabContent.append(el('p','bs-wa-note',diag.width+' × '+diag.height+' · '+diag.fps+' FPS · '+(diag.auto?'Otomatis':'Manual')))
+        if(diag)menuTabContent.append(el('p','bs-wa-note',diag.width+' × '+diag.height+' · '+diag.fps+' FPS · '+(diag.fps?Math.round(1000/diag.fps)+' ms · ':'')+(diag.auto?'Otomatis':'Manual')))
         addRow('Kualitas', qualityLabels[diag?.quality||portfolio.settings.quality], () => {
           const next = qualities[(qualities.indexOf(diag?.quality||portfolio.settings.quality) + 1) % qualities.length];
           portfolio.settings.quality = next;
