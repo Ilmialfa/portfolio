@@ -17,12 +17,29 @@ export function createOctopusShowcase(tex:ProceduralTexturePack){
   const ivory=make('#fff1d2'),coffee=make('#723a20',.22),black=make('#170f1c',.18),glint=new T.MeshBasicMaterial({color:'#ffffff'});
   const gold=make('#e0a34b',.36,.5),rope=make('#d99f57'),shade=make('#754024'),mouth=make('#641d21');
   const timber=new T.MeshStandardMaterial({map:tex.driftwoodBoard,roughness:.72,bumpMap:tex.driftwoodBoard,bumpScale:.014});
+  timber.map!.anisotropy=4
+  // Fine chromatophores and a wet rim, evaluated only on the guide's skin.
+  for(const skin of [warm,cool]){
+    skin.roughness=.31
+    skin.onBeforeCompile=shader=>{
+      shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>', `
+        vec2 cell=vec2(vViewPosition.xy)*42.;
+        vec2 tile=floor(cell);
+        float freckle=fract(sin(dot(tile,vec2(17.13,41.71)))*114.71);
+        float dots=(1.-smoothstep(.012,.19,length(fract(cell)-.5)))*smoothstep(.68,.96,freckle);
+        float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.8);
+        outgoingLight*=1.-.17*dots;
+        outgoingLight+=vec3(.185,.11,.055)*rim;
+        #include <opaque_fragment>
+      `)
+    }
+  }
   const elements=[warm,cool,belly,fleck,ivory,coffee,black,glint,gold,rope,shade,mouth,timber];
   const add=(parent:T.Object3D,geo:T.BufferGeometry,material:T.Material,x=0,y=0,z=0)=>{
     const m=new T.Mesh(geo,material);m.position.set(x,y,z);parent.add(m);return m;
   };
   const orb=(g:T.Object3D,m:T.Material,x:number,y:number,z:number,w:number,h=w,d=w)=>{
-    const o=add(g,new T.SphereGeometry(1,24,16),m,x,y,z);o.scale.set(w,h,d);return o;
+    const o=add(g,new T.SphereGeometry(1,w>.38?48:20,w>.38?32:14),m,x,y,z);o.scale.set(w,h,d);return o;
   };
   function tube(g:T.Group,points:P[],radius:number,m:T.Material,tip=1){
     const curve=new T.CatmullRomCurve3(points.map(p=>new V(...p)));
@@ -74,6 +91,8 @@ export function createOctopusShowcase(tex:ProceduralTexturePack){
       add(wood,new T.TubeGeometry(new T.CatmullRomCurve3(points.map(p=>new V(...p))),180,.034,6,false),side===1?shade:rope)
     }
     for(const y of [-1.32,1.32]){
+      const knot=add(wood,new T.TorusGeometry(.086,.012,7,22),gold,2.405*s,y,.115)
+      knot.rotation.y=s*.045
       orb(wood,gold,2.405*s,y,.11,.055,.055,.032);
       for(let j=0;j<3;j++){
         tube(wood,[[s*2.14,y-.08+j*.065,.12],[s*2.24,y-.05+j*.065,.205],[s*2.337,y-.044+j*.065,.12]],.034,rope)
