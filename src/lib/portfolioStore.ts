@@ -42,7 +42,7 @@ export const FISH_SPECIES: FishSpeciesSpec[] = [
     level: 2,
     name: 'Ikan Kepe Emas',
     englishName: 'Golden Butterflyfish',
-    xpRequired: 45,
+    xpRequired: 320,
     speedMul: 1.12,
     turnMul: 1.16,
     jumpMul: 1.08,
@@ -58,7 +58,7 @@ export const FISH_SPECIES: FishSpeciesSpec[] = [
     level: 3,
     name: 'Pari Manta',
     englishName: 'Manta Ray',
-    xpRequired: 120,
+    xpRequired: 550,
     speedMul: 1.24,
     turnMul: 0.96,
     jumpMul: 1.18,
@@ -74,7 +74,7 @@ export const FISH_SPECIES: FishSpeciesSpec[] = [
     level: 4,
     name: 'Penyu Hijau',
     englishName: 'Green Sea Turtle',
-    xpRequired: 230,
+    xpRequired: 760,
     speedMul: 1.08,
     turnMul: 0.92,
     jumpMul: 0.95,
@@ -90,7 +90,7 @@ export const FISH_SPECIES: FishSpeciesSpec[] = [
     level: 5,
     name: 'Lumba-lumba',
     englishName: 'Bottlenose Dolphin',
-    xpRequired: 370,
+    xpRequired: 950,
     speedMul: 1.42,
     turnMul: 1.15,
     jumpMul: 1.48,
@@ -106,7 +106,7 @@ export const FISH_SPECIES: FishSpeciesSpec[] = [
     level: 6,
     name: 'Hiu Karang',
     englishName: 'Reef Shark',
-    xpRequired: 560,
+    xpRequired: 1150,
     speedMul: 1.52,
     turnMul: 1.04,
     jumpMul: 1.28,
@@ -122,7 +122,7 @@ export const FISH_SPECIES: FishSpeciesSpec[] = [
     level: 7,
     name: 'Paus Pembunuh (Orca)',
     englishName: 'Orca',
-    xpRequired: 800,
+    xpRequired: 1320,
     speedMul: 1.58,
     turnMul: 0.92,
     jumpMul: 1.35,
@@ -138,7 +138,7 @@ export const FISH_SPECIES: FishSpeciesSpec[] = [
     level: 8,
     name: 'Paus Biru',
     englishName: 'Blue Whale',
-    xpRequired: 1100,
+    xpRequired: 1500,
     speedMul: 1.46,
     turnMul: 0.72,
     jumpMul: 1.22,
@@ -151,19 +151,16 @@ export const FISH_SPECIES: FishSpeciesSpec[] = [
   },
 ];
 
-export function getSpeciesForXp(xp: number): FishSpeciesSpec {
-  let current = FISH_SPECIES[0];
-  for (const sp of FISH_SPECIES) {
-    if (xp >= sp.xpRequired) current = sp;
-  }
-  return current;
+// Each tier requires all three goals. Ordered thresholds keep the collection contiguous.
+export function fishChallenge(sp: FishSpeciesSpec) {
+  const i=sp.level-1
+  return {missions:i===0?0:i+1,coins:[0,4,8,11,14,17,20,24][i],xp:sp.xpRequired}
 }
-
-export function getNextSpecies(xp: number): FishSpeciesSpec | null {
-  for (const sp of FISH_SPECIES) {
-    if (xp < sp.xpRequired) return sp;
-  }
-  return null;
+export function earnedFish(xp:number,coins:number,missions:number) {
+  return FISH_SPECIES.filter(sp=>{
+    const goal=fishChallenge(sp)
+    return xp>=goal.xp && coins>=goal.coins && missions>=goal.missions
+  })
 }
 
 export function normalizeWhatsapp(raw: string): string {
@@ -207,7 +204,7 @@ export function saveVisitorProfile(save: VisitorFishSave): VisitorFishSave | nul
     whatsapp: key,
     xp: Math.max(0, Math.round(save.xp)),
     coins: Math.max(0, Math.round(save.coins)),
-    speciesId: getSpeciesForXp(save.xp).id,
+    speciesId: FISH_SPECIES.find(sp=>sp.id===save.speciesId)?.id ?? 'clownfish',
     updatedAt: new Date().toISOString(),
   };
   all[key] = normalized;

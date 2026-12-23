@@ -1,10 +1,18 @@
 # Lautan Ilmi · Catatan desain dan pengujian
 
-**M. Ilmi Alfaridzi**  ·  33 tahap manual  ·  22 Desember 2026  ·  Kandidat lokal dari basis db84ac4
+**M. Ilmi Alfaridzi**  ·  33 tahap manual  ·  22 Desember 2026  ·  Dilanjutkan dari basis db84ac4
 
 ## Titik lanjut
 
-Pekerjaan diteruskan dari perubahan lokal pada dunia, ekosistem, cuaca, mode manusia, balap dan progres. Nomor adalah urutan pemeriksaan serta pemisahan rilis. Saat ini perubahan berada bersama dalam satu ruang kerja. Belum ada 33 versi produksi terpisah. Galeri berisi hasil render lokal. Target setiap tahap ditulis terpisah dari hasil yang sudah bisa diperiksa.
+Tahap 1–8 dikirim ke produksi berturut-turut melalui cbfead9, de32ea5, 1e831fd, db2d732, 70e8c09, 6ea02c1, c9475fc dan 44ca621. Rilis pertama membawa pekerjaan lokal yang sudah ada. Galeri awal mendokumentasikan pengujian sebelum koreksi. Gunakan catatan revisi di sini sebagai acuan terbaru.
+
+### Koreksi tahap 1–8 setelah uji pengguna
+
+- **Enter dan klik**. Penanda Riset, Sastra & Penulisan Ilmiah gagal dibuka dengan Enter pada uji awal. Sesudah menutup peta, tombol peta masih menerima Enter. Kini pemilihan menggunakan ID tombol penanda yang benar-benar terlihat, memblokir aksi bawaan kedua dan menghormati Tab, formulir serta dialog. Uji Chrome 1280 × 720 dan emulasi 390 × 844 memberi judul yang cocok lewat Enter, Enter numpad, Enter usai menutup peta dan klik. Papan riset juga memberi akses ke bacaan.
+- **Hadiah**. Pemain tetap menjadi ikan yang dipilih saat syarat baru tercapai. Papan kecil di samping mengarahkan ke Koleksi dan bisa ditutup. Ikan lama yang belum memenuhi syarat kembali ke Ikan Badut dengan XP, koin dan misi tetap utuh. Dalam uji dua ukuran, 310 XP, 3 koin dan 2 misi belum cukup. Koin berikutnya membuka Kepe. Ikan Badut masih aktif, pari terkunci, lalu Kepe bertahan setelah dipilih dan halaman dimuat ulang.
+- **Tantangan kumulatif**. Syarat misi unik, koin dan XP untuk Kepe adalah 2/4/320, Manta 3/8/550, Penyu 4/11/760, Lumba-lumba 5/14/950, Hiu 6/17/1150, Orca 7/20/1320 dan Paus Biru 8/24/1500. Tidak ada tantangan yang menghalangi akses CV atau karya.
+- **Gerak**. Sirip memiliki 24 segmen untuk pemain dan 16 untuk pari pembawa publikasi. Pangkal memimpin ujung dengan jeda fase, tepi belakang memilin dan panjang mengikuti busur. Uji numerik 360 bingkai per model menghasilkan normal hingga dan selisih panjang di bawah 0,000001 unit. Pemeriksaan visual dilakukan saat meluncur dan akselerasi. Penyu juga memakai fase berkelanjutan. Dorongan dan hambatan air dihitung bersama, transisi kedalaman dibuat bertahap, lompatan diberi jeda dan ledakan mendorong menjauhi titik tumbukan.
+- **Batas bukti**. Pengujian menggunakan Chrome di komputer dengan emulasi sentuh. Sensasi saat bermain di ponsel fisik dan keseimbangan tantangan jangka panjang masih perlu penilaian pemain. Sasaran visual Ultra HD diuji terpisah dari kemampuan menjaga laju bingkai.
 
 ## Arah desain dan masalah yang ditemukan
 
@@ -1093,6 +1101,14 @@ _Bagian terkait · portfolioStore.ts, fishSpecies.ts, OceanWorld.ts_
 <a id="t29"></a>
 
 ## 29 · Balap arus dan papan dua gurita
+
+**Revisi atas masukan pemain**
+
+1. Jadikan lintasan sirkuit tiga lap yang benar-benar kembali ke awal. Tiap lap memperkuat arus samping, mengubah posisi rintangan dan menampilkan waktu antara. Periksa kesinambungan posisi serta arah kamera di sambungan lap.
+2. Ganti tabung garis yang statis dengan aliran partikel searah lintasan, pita riak dan gerbang berbentuk jelas. Tampilkan petunjuk berikutnya sejak jauh. Saat keluar dari balap singkirkan semua dekorasi lomba dari jalur wisata.
+3. Tambahkan pelampung peledak dengan tanda bahaya, jarak aman, dorongan menjauh, hilangnya kecepatan dan semburan gelembung. Uji jalur aman serta tabrakan. Hindari lampu berkedip dan hentikan guncangan saat preferensi minim gerak aktif.
+4. Tawarkan risiko dan hadiah melalui jalur penguat beruntun, rekap tiga waktu, catatan tabrakan dan kesempatan mengulang. Pisahkan rekor lama dari sirkuit baru. Periksa mulai, keluar, mulai lagi, berpindah tab dan kendali sentuh.
+
 
 **Target yang terlihat**
 

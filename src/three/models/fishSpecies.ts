@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mantaFin } from './mantaFin';
 import type { FishPalette, FishSpeciesId } from '../../lib/types';
 import { causticGLSL } from '../reefLight';
 import type { ProceduralTexturePack } from '../textures';
@@ -26,6 +27,7 @@ const FIN_ACCENT: Record<FishPalette, string> = {
 };
 
 interface SpeciesRig {
+  finStroke?:(phase:number,power:number)=>void;
   group: THREE.Group;
   bodyPivot: THREE.Group;
   eyeAnchor: THREE.Object3D;
@@ -167,25 +169,24 @@ function buildMantaRig(): SpeciesRig {
   belly.position.y = -0.08;
   bodyPivot.add(belly);
 
-  // Subtle glowing dorsal chevrons
-  const mark = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.04, 0.32), accentMat);
-  mark.position.set(0, 0.18, -0.12);
-  bodyPivot.add(mark);
-
-  const wingShape = new THREE.Shape();
-  wingShape.moveTo(0, -1.15);
-  wingShape.quadraticCurveTo(1.75, -0.42, 2.75, 0.25);
-  wingShape.quadraticCurveTo(1.5, 0.72, 0, 1.15);
-  const wingGeo = new THREE.ExtrudeGeometry(wingShape, { depth: 0.08, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 1 });
-  wingGeo.rotateX(Math.PI / 2);
-
-  const leftWing = new THREE.Group();
-  const lw = new THREE.Mesh(wingGeo, topMat);
-  lw.scale.x = -1;
-  leftWing.add(lw);
-  const rightWing = new THREE.Group();
-  rightWing.add(new THREE.Mesh(wingGeo, topMat));
-  bodyPivot.add(leftWing, rightWing);
+  const foil=mantaFin(2.75,1.15)
+  const foilMat=new THREE.MeshStandardMaterial({color:'#305576',roughness:.48,vertexColors:true})
+  for(const side of [-1,1]){
+    const wing=new THREE.Mesh(foil.mesh,foilMat)
+    wing.scale.x=side
+    wing.castShadow=true
+    bodyPivot.add(wing)
+    const eye=new THREE.Mesh(new THREE.SphereGeometry(.069,12,8),topMat)
+    eye.position.set(side*.476,.053,-.927)
+    bodyPivot.add(eye)
+    for(let j=0;j<7;j++){
+      const x=.185+.038*j,z=-.67+.112*j
+      const mark=new THREE.Mesh(new THREE.SphereGeometry(.048-.002*j,8,5),bellyMat)
+      mark.position.set(side*x,.203*Math.sqrt(1-(x/.756)**2-(z/1.296)**2),z)
+      mark.scale.set(.93,.24,1.55)
+      bodyPivot.add(mark)
+    }
+  }
 
   for (const sx of [-0.36, 0.36]) {
     const horn = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.45, 4, 8), topMat);
@@ -205,7 +206,7 @@ function buildMantaRig(): SpeciesRig {
   const eyeAnchor = new THREE.Object3D();
   eyeAnchor.position.set(0, 0.2, -1.18);
   bodyPivot.add(eyeAnchor);
-  return { group, bodyPivot, eyeAnchor, tailPivot, leftWing, rightWing, materials: [topMat, bellyMat, accentMat] };
+  return { group, bodyPivot, eyeAnchor, tailPivot, finStroke:foil.stroke, materials: [topMat, bellyMat, accentMat,foilMat] };
 }
 
 function buildTurtleRig(): SpeciesRig {
@@ -739,6 +740,7 @@ export function createHeroFish(textures: ProceduralTexturePack, initialPalette: 
 
   let style: Livery | null = null;
   let length = 1,
+    finPower=0,
     phase = 0,
     last = 0;
   const charm = new THREE.Mesh(
@@ -782,6 +784,7 @@ export function createHeroFish(textures: ProceduralTexturePack, initialPalette: 
     charm.rotation.y = Math.PI / 2;
     rig.group.traverse((o) => {
       if (!(o instanceof THREE.Mesh) || o === rig.blowMist) return;
+      if(currentId==='manta'||currentId==='turtle')return;
       if(currentId!=='clownfish'&&currentId!=='butterfly')o.geometry=o.geometry.clone();
       const a = o.geometry.attributes.position;
       const weights = new Float32Array(a.count),
@@ -901,7 +904,8 @@ export function createHeroFish(textures: ProceduralTexturePack, initialPalette: 
       const dt=Math.min(.08,Math.max(0,time-last));last=time
       const reefFish=currentId==='clownfish'||currentId==='butterfly'
       const swim=Math.min(1,speed/(reefFish?5.8:14))
-      phase+=dt*(currentId==='whale'?1.24+speedNorm:reefFish?5.9+swim*12.4+Math.sin(time*1.3)*.5:3.7+speedNorm*5)
+      finPower=THREE.MathUtils.damp(finPower,speedNorm,3.6,dt)
+      phase+=dt*(currentId==='manta'?1.63+1.17*finPower:currentId==='turtle'?1.88+1.55*finPower:currentId==='whale'?1.24+speedNorm:reefFish?5.9+swim*12.4+Math.sin(time*1.3)*.5:3.7+speedNorm*5)
       if(mode==='swim'){
         for(let i=0;i<=10;i++){
           const u=i*.1
@@ -940,7 +944,7 @@ export function createHeroFish(textures: ProceduralTexturePack, initialPalette: 
         glowSprite.material.opacity = 0.12;
       } else if (mode === 'wake') {
         bp.position.y = Math.sin(time * 1.4) * 0.08;
-        bp.rotation.z = THREE.MathUtils.lerp(bp.rotation.z, 0, 0.08);
+        bp.rotation.z = THREE.MathUtils.damp(bp.rotation.z,0,5,dt);
         bp.rotation.x = Math.sin(time * 1.8) * 0.06;
         bp.rotation.y = Math.sin(time * 1.1) * 0.09;
         if (rig.tailPivot) rig.tailPivot.rotation.y = Math.sin(time * 4.4) * 0.22;
@@ -958,14 +962,21 @@ export function createHeroFish(textures: ProceduralTexturePack, initialPalette: 
         bp.rotation.x = THREE.MathUtils.lerp(bp.rotation.x, 0, 1-Math.exp(-dt*8));
 
         if (isFlatGlider) {
-          const flap = Math.sin(time * (2.6 + speedNorm * 3.0)) * (0.24 + speedNorm * 0.16);
+          rig.finStroke?.(phase,finPower)
+          const flap=Math.sin(phase)*(.25+finPower*.21)
+          bp.rotation.y=THREE.MathUtils.damp(bp.rotation.y,0,6,dt)
+          bp.rotation.x=.047*Math.sin(phase-.89)
+          bp.position.y=.047*Math.cos(phase-.45)
           if (rig.leftWing) rig.leftWing.rotation.z = flap;
           if (rig.rightWing) rig.rightWing.rotation.z = -flap;
           if (currentId === 'turtle') {
             if (rig.leftWing) rig.leftWing.rotation.x = flap * 1.25;
             if (rig.rightWing) rig.rightWing.rotation.x = flap * 1.25;
           }
-          if (rig.tailPivot) rig.tailPivot.rotation.x = Math.sin(time * 3.0) * 0.08;
+          if(rig.tailPivot){
+            rig.tailPivot.rotation.x=.074*Math.sin(phase-1.35)
+            rig.tailPivot.rotation.y=.064*Math.cos(phase*.67)-turnRate*.13
+          }
         } else if (isVerticalFluke) {
           bp.rotation.y = 0;
           if (rig.tailPivot) rig.tailPivot.rotation.x = Math.sin(phase) * amp * 1.35;

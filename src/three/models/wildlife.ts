@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mantaFin } from './mantaFin';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {createHeroFish,type HeroFishController} from './fishSpecies'
 import type {ProceduralTexturePack} from '../textures'
@@ -116,24 +117,20 @@ export function createMarineWildlife(publications: PublicationItem[], textures:P
   const lanternBodyMat = new THREE.MeshStandardMaterial({ color: '#0f172a', emissive: '#0e7490', emissiveIntensity: 0.55, roughness: 0.42 });
   const lanternLureMat = new THREE.MeshStandardMaterial({ color: '#67e8f9', emissive: '#22d3ee', emissiveIntensity: 2.2 });
 
-  const wingShape = new THREE.Shape();
-  wingShape.moveTo(0, -1.4);
-  wingShape.quadraticCurveTo(1.85, -0.5, 3.0, 0.25);
-  wingShape.quadraticCurveTo(1.65, 0.85, 0, 1.38);
-  const mantaWingGeo = new THREE.ExtrudeGeometry(wingShape, { depth: 0.08, bevelEnabled: false });
-  mantaWingGeo.rotateX(Math.PI / 2);
-
   const messengers: MessengerCreature[] = [];
-  const messengerParts: { lw?: THREE.Object3D; rw?: THREE.Object3D; m: MessengerCreature }[] = [];
+  const messengerParts: { stroke?:ReturnType<typeof mantaFin>["stroke"]; lw?: THREE.Object3D; rw?: THREE.Object3D; m: MessengerCreature }[] = [];
 
   publications.forEach((pub, idx) => {
     const isLantern = pub.kind === 'Artikel Ilmiah' || idx >= 4;
     const g = new THREE.Group();
     const angOffset = idx * 0.92;
     if (!isLantern) {
+      const foil=mantaFin(3,1.38,16)
+      const mantaWingGeo=foil.mesh
       const lw = new THREE.Mesh(mantaWingGeo, mantaMat);
       lw.scale.x = -1;
       const rw = new THREE.Mesh(mantaWingGeo, mantaMat);
+      lw.scale.z=rw.scale.z=-1
       const scroll = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 1.35, 8), scrollMat);
       scroll.rotation.z = Math.PI / 2;
       scroll.position.set(0, 0.36, 0.1);
@@ -171,7 +168,7 @@ export function createMarineWildlife(publications: PublicationItem[], textures:P
       g.add(mantle,mouth)
       g.traverse(o=>{if(o instanceof THREE.Mesh)o.castShadow=true})
       messengers.push(mc);
-      messengerParts.push({ lw, rw, m: mc });
+      messengerParts.push({ lw, rw, stroke:foil.stroke, m: mc });
     } else {
       // Glowing deep-sea Lanternfish (Anglerfish) carrying scientific article/book in the Abyssal Trench!
       const body = new THREE.Mesh(new THREE.SphereGeometry(0.95, 12, 10), lanternBodyMat);
@@ -470,11 +467,9 @@ export function createMarineWildlife(publications: PublicationItem[], textures:P
         if(mp.lw&&!mp.rw){mp.lw.rotation.y=Math.sin(time*5+m.phase)*.58;mp.lw.position.x=-mp.lw.rotation.y*.6}
         if (mp.lw && mp.rw) {
           const cycle=time*1.63+m.phase
-          const flap=Math.sin(cycle)*.32+Math.sin(cycle*2-.5)*.044
-          mp.lw.rotation.x=mp.rw.rotation.x=.094*Math.cos(cycle)
+          mp.stroke?.(cycle,.27)
           m.group.rotateZ(Math.sin(cycle*.45)*.085)
-          mp.lw.rotation.z = flap;
-          mp.rw.rotation.z = -flap;
+          m.group.rotateX(.043*Math.sin(cycle-.89))
         }
       }
 
@@ -555,7 +550,7 @@ export function createMarineWildlife(publications: PublicationItem[], textures:P
       return { stungByJelly, chasedByPredator, predatorPush, preyEaten };
     },
     dispose() {
-      const geos = new Set<THREE.BufferGeometry>([fishGeo, mantaWingGeo, bellGeo, rimGeo, tentGeo]);
+      const geos = new Set<THREE.BufferGeometry>([fishGeo, bellGeo, rimGeo, tentGeo]);
       root.traverse((o) => {
         if (o instanceof THREE.Mesh) geos.add(o.geometry);
       });

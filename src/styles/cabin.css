@@ -66,6 +66,26 @@ html[data-cabin=night] .bs-tab-btn.active{background:linear-gradient(#fae2a9,#c0
 }
 .bs-square-btn:hover{background:#683617;color:#fff}
 #cue-toast{border-radius:9px;max-width:65vw}
+#fish-prize:not([hidden]):not(.covered){
+ position:fixed;right:max(12px,env(safe-area-inset-right));top:clamp(150px,28vh,270px);z-index:26;
+ display:flex;align-items:center;color:#fff3d8;border:2px solid #d39952;border-radius:10px;
+ background:linear-gradient(#3d210bbd,#321a08ce),var(--timber);box-shadow:0 6px 18px #00171d55
+}
+#fish-prize.covered,#fish-prize[hidden]{display:none}
+#fish-prize button{font:inherit;background:none;border:0;color:inherit;text-align:left;min-height:44px;padding:10px 13px;cursor:pointer;font-size:.83rem}
+#fish-prize strong,#fish-prize small{display:block}
+#fish-prize strong{font-family:var(--font-display);font-size:1.12rem;color:#ffda91;margin:3px 0 6px}
+#fish-prize #fish-dismiss{font-size:1.3rem;min-width:44px;align-self:flex-start}
+@media(prefers-reduced-motion:no-preference){#fish-prize{animation:fish-arrives .48s ease-out both}}
+@keyframes fish-arrives{from{transform:translateX(105%);opacity:0}to{transform:none;opacity:1}}
+.fish-goals{display:grid;gap:5px;padding:12px 2px;color:var(--ink);font-size:.87rem}
+.fish-goals label{display:grid;grid-template-columns:7.2em 1fr;align-items:center}
+.fish-goals progress{width:100%;height:12px;accent-color:var(--marine)}
+.bs-menu-body .bs-tier-grid{margin:12px 0;gap:8px}
+.bs-menu-body .bs-tier-grid .bs-tier{display:grid;gap:4px;align-content:center;font-size:.81rem;padding:10px 6px;line-height:1.35;opacity:1}
+.bs-tier-grid strong{font-size:.93rem}
+.bs-tier-grid .bs-tier[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--marine)}
+.bs-tier-grid .bs-tier:disabled{cursor:default}
 .bs-map-shell{padding:11px}
 .cv-modal-panel{border:10px solid #87532a;outline:2px solid #d7a35b;outline-offset:-7px}
 .cv-section{border-color:var(--rule)}

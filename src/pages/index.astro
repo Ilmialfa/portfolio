@@ -91,6 +91,10 @@ const initialDesc = seedData.profile.tagline;
   </div>
 
   <!-- Subtle Ephemeral Cue Toast (fades away quickly so canvas stays clean!) -->
+  <aside id="fish-prize" aria-label="Hadiah tantangan" hidden>
+    <button id="fish-review" type="button"><small>Ikan baru terbuka</small><strong role="status"></strong>Lihat koleksi →</button>
+    <button id="fish-dismiss" type="button" aria-label="Tutup pemberitahuan ikan">×</button>
+  </aside>
   <div id="cue-toast" role="status" aria-live="polite"></div>
 
   <!-- Minimal Skip Chip during auto-start cat intro -->
@@ -127,7 +131,7 @@ const initialDesc = seedData.profile.tagline;
           <button class="bs-tab-btn" data-tab="controls" title="Kontrol" aria-label="Kontrol">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4M8 10v4M15 11h.01M18 13h.01"/></svg>
           </button>
-          <button class="bs-tab-btn" data-tab="evolution" title="Evolusi & Simpan WA" aria-label="Evolusi Ikan">
+          <button class="bs-tab-btn" data-tab="evolution" title="Koleksi & progres" aria-label="Koleksi ikan">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l2.4 7.4H22l-6 4.4 2.3 7.2L12 16.6 5.7 21l2.3-7.2-6-4.4h7.6z"/></svg>
           </button>
           <button class="bs-tab-btn" data-tab="biota" title="Ensiklopedia Biota Laut (174 Spesies)" aria-label="Ensiklopedia Biota">
@@ -198,7 +202,7 @@ const initialDesc = seedData.profile.tagline;
   <script>
     import {
       FISH_SPECIES,
-      getSpeciesForXp,
+      fishChallenge,
       loadPortfolioData,
       loadVisitorProfile,
       normalizeWhatsapp,
@@ -250,7 +254,7 @@ const initialDesc = seedData.profile.tagline;
     }
     systemNight.addEventListener('change',setCabin)
     setCabin()
-    const labels:Record<string,string>={photos:'Foto',journey:'Tur',options:'Setelan',expedition:'Balap',style:'Rona',missions:'Misi',zones:'Zona',controls:'Kendali',evolution:'Evolusi',biota:'Biota',cv:'CV',about:'Ilmi'}
+    const labels:Record<string,string>={photos:'Foto',journey:'Tur',options:'Setelan',expedition:'Balap',style:'Rona',missions:'Misi',zones:'Zona',controls:'Kendali',evolution:'Koleksi',biota:'Biota',cv:'CV',about:'Ilmi'}
     document.querySelectorAll<HTMLButtonElement>('.bs-tab-btn').forEach(b=>{
       const label=labels[b.dataset.tab||'']
       if(label){b.textContent=label;b.setAttribute('role','tab');b.setAttribute('aria-controls','menu-tab-content')}
@@ -307,6 +311,9 @@ const initialDesc = seedData.profile.tagline;
     const btnMenu = document.getElementById('btn-menu')!;
     const btnMap = document.getElementById('btn-map')!;
     const btnIntroSkip = document.getElementById('btn-intro-skip')!;
+    const prize=document.getElementById('fish-prize')!
+    document.getElementById('fish-review')!.onclick=()=>{prize.hidden=true;openMenu('evolution')}
+    document.getElementById('fish-dismiss')!.onclick=()=>{prize.hidden=true}
     const cueToast = document.getElementById('cue-toast')!;
     const worldMarkersEl = document.getElementById('world-markers')!;
     const touchControls = document.getElementById('touch-controls')!;
@@ -372,6 +379,7 @@ const initialDesc = seedData.profile.tagline;
         }
         focusedDialog=target
       }
+      prize.classList.toggle('covered',blocked)
       tour.hidden=blocked||tourIndex<0
 
     }
@@ -808,7 +816,7 @@ const initialDesc = seedData.profile.tagline;
       } else if (tab === 'missions') {
         heading('Misi penyelaman');
         menuTabContent.append(
-          el('p', 'bs-wa-note', 'Setiap misi memberi 130 XP. Buka tingkat berikutnya dengan satu misi tambahan dan cukup XP.')
+          el('p', 'bs-wa-note', 'Setiap misi unik memberi 130 XP. Kumpulkan juga koin di laut. Setelah terbuka, pilih Pakai di Koleksi untuk berganti ikan.')
         );
         for (const [id, name] of Object.entries({
           reef: 'Temukan gerbang karang',
@@ -931,9 +939,9 @@ const initialDesc = seedData.profile.tagline;
         addRow('Coins / XP', 'Reset', () => {
           if(!confirm('Hapus koin, XP dan misi di perangkat ini?'))return
           skipAutoLoadAfterReset = true;
-          world?.resetCoins();
+          prize.hidden=true;world?.resetCoins();
           syncMenuPreviewLabels();
-          showCue('Koin & evolusi direset ke Ikan Badut.', '#fb923c');
+          showCue('Koin & koleksi direset ke Ikan Badut.', '#fb923c');
         });
         const adminRow = el('div', 'bs-opt-row');
         adminRow.append(el('span', 'bs-opt-label', 'CMS Studio'));
@@ -977,7 +985,7 @@ const initialDesc = seedData.profile.tagline;
           menuTabContent.append(r);
         });
       } else if (tab === 'evolution') {
-        menuTabContent.append(el('h3', 'bs-menu-title', 'Evolusi ikan'));
+        menuTabContent.append(el('h3', 'bs-menu-title', 'Koleksi ikan'));
         if (prog) {
           const card = el('div', 'bs-evo-card');
           card.append(
@@ -986,15 +994,35 @@ const initialDesc = seedData.profile.tagline;
           );
           menuTabContent.append(card);
         }
-        const tierGrid = el('div', 'bs-tier-grid');
-        FISH_SPECIES.forEach((sp) => {
-          const unlocked = sp.level<=(world?.unlocked.length??1);
-          const item = el('button', unlocked ? 'bs-tier unlocked' : 'bs-tier');
-          item.disabled=!unlocked;item.onclick=()=>{world?.choose(sp.level-1);closeMenu()}
-          item.textContent = `Lv.${sp.level} ${sp.name} (${sp.xpRequired} XP)`;
-          tierGrid.append(item);
-        });
-        menuTabContent.append(tierGrid);
+        prize.hidden=true
+        const tierGrid=el('div','bs-tier-grid')
+        const count=world?.unlocked.length??1
+        const done=world?.achievements.length??0
+        if(world?.racing)menuTabContent.append(el('p','bs-wa-note','Selesaikan balap sebelum mengganti ikan.'))
+        const next=FISH_SPECIES[count]
+        if(next&&prog){
+          const g=fishChallenge(next)
+          const goals=el('div','fish-goals')
+          goals.append(el('strong','', 'Tantangan • '+next.name))
+          for(const [label,n,max] of [['Misi',done,g.missions],['Koin',prog.coins,g.coins],['XP',prog.xp,g.xp]] as const){
+            const line=el('label','',label+' '+Math.min(n,max)+'/'+max)
+            const bar=el('progress')
+            bar.max=max;bar.value=n
+            line.append(bar);goals.append(line)
+          }
+          menuTabContent.append(goals,btn('Lihat daftar misi',()=>renderMenuTab('missions')))
+        }
+        FISH_SPECIES.forEach((sp,index)=>{
+          const unlocked=index<count,active=prog?.species.id===sp.id
+          const item=el('button',unlocked?'bs-tier unlocked':'bs-tier')
+          const g=fishChallenge(sp)
+          item.disabled=!unlocked||active||!!world?.racing
+          item.setAttribute('aria-pressed',String(active))
+          item.append(el('strong','',sp.name),el('span','',active?'Sedang dipakai':unlocked?'Pakai':'Terkunci · '+g.missions+' misi · '+g.coins+' koin · '+g.xp+' XP'))
+          item.onclick=()=>{if(!world||world.racing)return;world.choose(index);closeMenu();showCue('Memakai '+sp.name,sp.accent)}
+          tierGrid.append(item)
+        })
+        menuTabContent.append(tierGrid)
 
         heading('Cadangan pribadi')
         menuTabContent.append(el('p','bs-wa-note','Simpan XP, koin, misi, zona dan tampilan ikan tanpa nomor telepon. Berkas ini tidak mencakup album atau catatan balap.'))
@@ -1046,7 +1074,7 @@ const initialDesc = seedData.profile.tagline;
               const backup=localStorage.getItem('reef.snapshot.'+found.whatsapp)
               if(backup)world?.restore(JSON.parse(backup));else world?.applyVisitorSave(found);
             }catch{showCue('Salinan profil tidak tersedia');return}
-            const loadedSp = getSpeciesForXp(found.xp);
+            const loadedSp = world?.getProgressSave().species??FISH_SPECIES[0];
             syncMenuPreviewLabels();
             showCue(`Selamat datang kembali, ${found.name}! Lv.${loadedSp.level} ${loadedSp.name}`, '#4ade80');
             renderMenuTab('evolution');
@@ -1305,7 +1333,20 @@ const initialDesc = seedData.profile.tagline;
         modalContent.append(el('div', 'octo-kicker', `PRESTASI • ${ac.level.toUpperCase()}`), title(ac.title), el('div', 'octo-meta', `${ac.issuer} • ${ac.year}`), el('p', 'octo-body', ac.description));
       } else if (payload.kind === 'skill') {
         const sk = payload.data;
-        modalContent.append(el('div', 'octo-kicker', `KEAHLIAN • ${sk.category.toUpperCase()}`), title(sk.name), el('div', 'octo-meta', `Penguasaan ${sk.level}%`));
+        modalContent.append(el('div', 'octo-kicker', `KEAHLIAN • ${sk.category.toUpperCase()}`), title(sk.name), el('div', 'octo-meta', `Penilaian pribadi · ${sk.level}%`));
+        if(sk.id==='sk-10'){
+          modalContent.append(el('p','octo-body','Dari tulisan sastra hingga artikel ilmiah, berikut dua bacaan untuk memulai.'))
+          for(const entry of published.publications.slice(0,2)){
+            const a=el('a','bs-outline-btn',entry.title)
+            a.href='/publikasi/'+encodeURIComponent(entry.id)+'/';a.target='_blank';a.rel='noopener'
+            modalContent.append(a)
+          }
+        }else if(sk.id==='sk-8'||sk.id==='sk-9')modalContent.append(archiveLink('pengalaman','Lihat pengalaman terkait'))
+        else{
+          const a=el('a','bs-outline-btn','Jelajahi proyek dan teknologi')
+          a.href='/karya/';a.target='_blank';a.rel='noopener'
+          modalContent.append(a)
+        }
       } else if (payload.kind === 'social') {
         const s = payload.data;
         modalContent.append(el('div', 'octo-kicker', `SOSIAL • ${s.platform.toUpperCase()}`), title(s.label), el('div', 'octo-meta', s.handle), el('p', 'octo-body', `Terhubung langsung dengan ${portfolio.profile.name} melalui ${s.label}.`));
@@ -1456,7 +1497,8 @@ const initialDesc = seedData.profile.tagline;
           const sq = el('span', 'world-diamond-sq');
           const lbl = el('span', 'world-diamond-label');
           const txt = el('span', 'world-diamond-text');
-          const key = el('kbd', 'world-enter-key', '↵');
+          const key = el('kbd', 'world-enter-key', 'Enter');
+          btn.setAttribute('aria-keyshortcuts','Enter E')
           lbl.append(txt, key);
           btn.append(sq, lbl);
           btn.addEventListener('click', () => {
@@ -1546,6 +1588,10 @@ const initialDesc = seedData.profile.tagline;
       },
       onHudUpdate: updateHud,
       onOpenMonument: openMonumentModal,
+      onUnlock(sp){
+        prize.querySelector('strong')!.textContent=sp.name
+        prize.hidden=false
+      },
       onCue: showCue,
       onWakeBlur(blurPx, darkOverlay, bubbleVeil) {
         // Use separate overlay blur instead of CSS filter on the WebGL canvas to avoid D3D11 black-frame flicker
@@ -1594,7 +1640,29 @@ const initialDesc = seedData.profile.tagline;
     cvClose.addEventListener('click', closeCvDrawer);
     cvDrawer.addEventListener('click', (e) => { if (e.target === cvDrawer) closeCvDrawer(); });
 
+    // Use the marker on screen, even if the world has already sampled the next frame.
+    // A deliberate Tab selection still owns Enter. Pointer-restored HUD focus does not.
+    let navigatingHud=false
+    window.addEventListener('pointerdown',()=>{navigatingHud=false},true)
+    window.addEventListener('keydown',e=>{
+      if(e.key==='Tab')navigatingHud=true
+      if(e.defaultPrevented||e.isComposing||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return
+      if(e.key!=='Enter'&&e.code!=='NumpadEnter'&&e.code!=='KeyE')return
+      if(focusedDialog||lastHud?.phase!=='explore')return
+      const target=e.target
+      if(target instanceof Element){
+        if(target.closest('input,select,textarea,a,[contenteditable],summary'))return
+        if(target.closest('button')&&!target.closest('.world-diamond')&&
+          (navigatingHud||!target.closest('#btn-menu,#btn-map,#btn-start,#btn-intro-skip')))return
+      }
+      const marker=worldMarkersEl.querySelector<HTMLButtonElement>('button.world-diamond.primary')
+      if(!marker?.getClientRects().length)return
+      e.preventDefault()
+      if(!e.repeat)marker.click()
+    },true)
+
     window.addEventListener('keydown', (e) => {
+      if(e.defaultPrevented)return
       if (e.key==='Enter'&&!e.repeat&&!btnStart.disabled&&!preloader.classList.contains('fade-out')&&cvDrawer.classList.contains('hidden')&&!(e.target instanceof HTMLButtonElement)&&!(e.target instanceof HTMLAnchorElement)){e.preventDefault();btnStart.click();return}
       if(focusedDialog===menuModal&&e.target instanceof HTMLButtonElement&&e.target.matches('.bs-tab-btn')&&['ArrowRight','ArrowLeft','Home','End'].includes(e.key)){
         e.preventDefault()
