@@ -143,7 +143,12 @@ function gardenMaterial(seabed:THREE.ShaderMaterial){
         float ndl=max(0.,dot(n,vec3(-.30,.858,-.415)));
         float sky=.5+.5*n.y;
         float detail=.48+algae.g*.66+(pores.b-.5)*.31+pores.a*.52;
-        vec3 albedo=vTint*detail;
+        // Cool tips in the deep reef, warm fans in the shallows.
+        float shelf=smoothstep(-32.,-11.,vPos.y);
+        float tissue=smoothstep(.02,.25,abs(vTint.r-vTint.g));
+        vec3 albedo=vTint*detail*mix(vec3(.68,.94,1.18),vec3(1.12,.98,.87),shelf*tissue);
+        float lip=pow(1.-abs(clamp(dot(n,normalize(cameraPosition-vPos)),-1.,1.)),3.);
+        albedo+=tissue*lip*vec3(.095,.062,.05);
         float day=smoothstep(-39.,-8.,vPos.y)*uCausticMul;
         vec3 amb=vec3(.11,.21,.31)*(.5+sky*.83)*(.44+.56*light);
         vec3 diffuse=vec3(1.04,1.,.89)*(.15+ndl)*(.74+waterLight(vPos,uTime)*1.31)*light*day;
@@ -181,6 +186,10 @@ export function createCoralGarden(seabed:THREE.ShaderMaterial,colliders:Collider
   function add(c:Cluster,kind:Kind,x:number,y:number,z:number,sx:number,sy=sx,sz=sx){
     const palette=hues[kind];
     const tint=new THREE.Color(palette[Math.floor(rand()*palette.length)]).multiplyScalar(.8+rand()*.48);
+    if(kind==='finger'||kind==='sponge'||kind==='table'){
+      const warm=THREE.MathUtils.smoothstep(Math.sin(x*.18+z*.09),-.65,.75)
+      tint.lerp(new THREE.Color(warm>.5?'#f78d57':'#9184ea'),.28)
+    }
     transform.position.set(x,y,z);
     transform.rotation.set((rand()-.5)*.32,rand()*tau,(rand()-.5)*.32);
     transform.scale.set(sx,sy,sz);transform.updateMatrix();
