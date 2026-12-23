@@ -366,6 +366,7 @@ export class OceanWorld {
   private orbitYawOffset = 0;
   private orbitPitch = 0.24;
   private camDist = 8.4;
+  private zoomTarget = 8.4;
   private camPosSmooth = new THREE.Vector3(-6.4, 4.8, 5.6);
   private camLookSmooth = new THREE.Vector3(4.5, 3.0, 0);
   private airborne = false;
@@ -1894,6 +1895,7 @@ export class OceanWorld {
 
     const follow=inspect&&this.camera.aspect>.82?-.38*(1-pause):0
     const totalYaw = this.fishYaw + this.orbitYawOffset+Math.sin(spin*Math.PI)*1.55+follow;
+    this.camDist=THREE.MathUtils.damp(this.camDist,this.zoomTarget,10,dt)
     const veranda=this.running&&Math.abs(p.z-25)<10?THREE.MathUtils.smoothstep(p.x,19.7,25.55):0
     const framing=sp.level<=2&&!this.running ? 1-THREE.MathUtils.smoothstep(p.distanceToSquared(this.observationPoint),6,60):0
     const distScaled = framing*1.32+(this.running?THREE.MathUtils.lerp(this.camDist*1.17*(this.camera.aspect<.8?1.52:1),3.72,veranda):this.camDist * (sp.id==='whale'?3.4:sp.id==='orca'?1.75:sp.level<=2?(sp.level===1?.143:.170)+.031*(1-pause):.89) * (this.camera.aspect < 0.8 ? 1.52 : 1.0));
@@ -2337,6 +2339,10 @@ export class OceanWorld {
     }
     this.keys.add(e.code);
     if (this.phase === 'explore') {
+      if(e.code==='Home'){
+        this.orbitYawOffset=0;this.orbitPitch=.2;this.zoomTarget=8.4
+        e.preventDefault()
+      }
       if (e.code === 'KeyC') this.toggleCameraMode();
       else if (e.code === 'KeyE' || e.code === 'Enter') this.interactNearest();
       else if (e.code === 'KeyM') this.toggleMute();
@@ -2393,7 +2399,9 @@ export class OceanWorld {
 
   private onWheel = (e: WheelEvent): void => {
     if (this.inputBlocked || this.phase !== 'explore' || e.target !== this.renderer.domElement) return;
-    this.camDist = THREE.MathUtils.clamp(this.camDist + e.deltaY * 0.009, 4.8, 17.5);
+    if(e.ctrlKey||e.metaKey)return
+    const delta=THREE.MathUtils.clamp(e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?360:1),-160,160)
+    this.zoomTarget=THREE.MathUtils.clamp(this.zoomTarget*Math.exp(delta*.0011),4.8,17.5)
   };
 
   private onResize = (): void => {
