@@ -671,8 +671,8 @@ function buildSharkRig(): SpeciesRig {
     ctx.beginPath();ctx.moveTo(103,83);ctx.quadraticCurveTo(91,97,67,128);ctx.stroke()
     ctx.restore()
   }
-  const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace
-  const skin=new THREE.MeshStandardMaterial({map,roughness:.53})
+  const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4
+  const skin=new THREE.MeshStandardMaterial({map,roughness:.46,bumpMap:map,bumpScale:.0025})
   const fin=new THREE.MeshStandardMaterial({color:'#577785',roughness:.55})
   const ink=new THREE.MeshStandardMaterial({color:'#0b121a',roughness:.12})
   const iris=new THREE.MeshStandardMaterial({color:'#c8b694',roughness:.28})
@@ -707,7 +707,9 @@ function buildSharkRig(): SpeciesRig {
     eye.position.set(side*.235,.04,-1.316);eye.scale.x=.58
     const pupil=new THREE.Mesh(new THREE.SphereGeometry(.036,12,8),ink)
     pupil.position.set(side*.252,.04,-1.326);pupil.scale.x=.54
-    bodyPivot.add(eye,pupil)
+    const nostril=new THREE.Mesh(new THREE.SphereGeometry(.018,8,6),ink)
+    nostril.scale.set(1,.46,1.82);nostril.position.set(side*.148,-.05,-1.61)
+    bodyPivot.add(eye,pupil,nostril)
   }
   bodyPivot.traverse(o=>{if(o instanceof THREE.Mesh){o.castShadow=true;o.receiveShadow=true}})
   return {group,bodyPivot,eyeAnchor,materials:[skin,fin,ink,iris],extraTextures:[map]}
@@ -904,7 +906,9 @@ export function createHeroFish(textures: ProceduralTexturePack, initialPalette: 
         for(let i=0;i<=10;i++){
           const u=i*.1
           const wave=reefFish?Math.sin(phase-u*5.4)*(.043+swim*.084)+turnRate*.064:Math.sin(phase-u*4.6)*.102+turnRate*.035
-          spine[i]=wave*u*u*length/rig.group.scale.x
+          // A stiff trunk and flexible peduncle give sharks a travelling lateral beat.
+          const sharkWave=Math.sin(phase*1.06-5.2*u)*(.052+.099*swim)+turnRate*.029
+          spine[i]=(currentId==='shark'?sharkWave*u*u*(.36+.76*u):wave*u*u)*length/rig.group.scale.x
         }
         if(currentId!=='manta'&&currentId!=='turtle')for(const {m,base,alpha,axis} of tissue){
           const a=m.geometry.attributes.position
