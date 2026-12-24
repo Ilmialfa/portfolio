@@ -822,11 +822,17 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         const f = fileInp.files?.[0];
         if (!f) return;
         try {
+          if(f.size>512*1024)throw Error('Berkas melebihi 512 KiB.')
           const parsed = JSON.parse(await f.text());
+          if(!parsed?.profile||!parsed?.settings||!['projects','experiences','education','socials','skills','achievements'].every(k=>Array.isArray(parsed[k])))throw Error('Berkas portofolio tidak lengkap.')
+          for(const key of ['projects','publications']){
+            if(key==='publications'&&parsed[key]===undefined)continue
+            if(!Array.isArray(parsed[key])||parsed[key].some((row:unknown)=>!row||typeof row!=='object'||!('title' in row)||typeof row.title!=='string'||!row.title.trim()))throw Error('Judul kosong pada '+key)
+          }
           const incoming=validatePortfolioData(parsed)
           for(const set of [incoming.projects,incoming.publications]){
-            const ids=set.map(item=>item.id)
-            if(ids.some(id=>!/^[a-z0-9_-]+$/i.test(id))||new Set(ids).size!==ids.length)throw Error('Periksa ID kosong, ganda atau tidak cocok untuk alamat halaman.')
+            const ids=set.map(item=>item.id.toLowerCase())
+            if(ids.some(id=>!/^[a-z0-9_-]{1,100}$/i.test(id))||new Set(ids).size!==ids.length)throw Error('Periksa ID kosong, ganda atau tidak cocok untuk alamat halaman.')
           }
           if(!confirm('Ganti draf di browser? Proyek '+data.projects.length+' → '+incoming.projects.length+', publikasi '+data.publications.length+' → '+incoming.publications.length+', kepanitiaan '+data.committees.length+' → '+incoming.committees.length+'.'))return
           data=incoming
@@ -1015,6 +1021,18 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     async function unlockDashboard() {
       authGate.classList.add('hidden');
       adminApp.classList.remove('hidden');
+      const audit=el('p','notice-banner')
+      const updateCount=()=>{
+        const links=data.projects.flatMap(p=>[p.liveUrl,p.repoUrl]).concat(data.publications.map(p=>p.url))
+        const missing=links.filter(link=>link&&!sanitizeUrl(link)).length
+        audit.textContent='Draf peramban · '+data.projects.length+' proyek · '+data.publications.length+' publikasi · '+missing+' tautan dengan format tidak valid. Halaman publik diperbarui saat build.'
+      }
+      updateCount()
+      if(!document.getElementById('draft-count')){
+        audit.id='draft-count';modeBanner.after(audit)
+        adminApp.addEventListener('change',()=>queueMicrotask(updateCount))
+        adminApp.addEventListener('click',()=>queueMicrotask(updateCount))
+      }
       devSaveReady = await isDevSaveAvailable();
       if (devSaveReady) {
         btnSaveDisk.classList.remove('hidden');
@@ -1037,7 +1055,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         loginError.classList.add('hidden');
         void unlockDashboard();
       } else {
-        loginError.textContent = 'Kode akses salah. (Default bawaan: laut2026)';
+        loginError.textContent = 'Kode akses draf tidak cocok.';
         loginError.classList.remove('hidden');
       }
     });

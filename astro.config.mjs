@@ -55,6 +55,12 @@ function devPortfolioSavePlugin() {
           return;
         }
 
+        if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']||'') ||
+           !req.headers.origin || new URL(req.headers.origin).host!==req.headers.host){
+          res.statusCode=403
+          res.end(JSON.stringify({error:'Gunakan studio lokal pada alamat yang sama.'}))
+          return
+        }
         const chunks = [];
         let size = 0;
         let aborted = false;
@@ -97,6 +103,15 @@ function devPortfolioSavePlugin() {
                 }
               } else {
                 parsed[optKey] = [];
+              }
+            }
+            for(const field of ['projects','publications']){
+              const ids=new Set()
+              for(const row of parsed[field]){
+                if(!row||typeof row.id!=='string'||!/^[a-z0-9_-]{1,100}$/i.test(row.id)||ids.has(row.id.toLowerCase())||typeof row.title!=='string'||!row.title.trim()){
+                  throw Error('Periksa alamat dan judul di '+field)
+                }
+                ids.add(row.id.toLowerCase())
               }
             }
             await fs.writeFile(DATA_FILE, JSON.stringify(parsed, null, 2) + '\n', 'utf8');
