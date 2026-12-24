@@ -205,6 +205,7 @@ const initialDesc = seedData.profile.tagline;
       fishChallenge,
       loadPortfolioData,
       loadVisitorProfile,
+      ACTIVE_VISITOR_KEY,VISITOR_PROFILES_KEY,
       normalizeWhatsapp,
       OCEAN_ZONES,
       sanitizeUrl,
@@ -1110,17 +1111,38 @@ const initialDesc = seedData.profile.tagline;
           }catch{showCue('Berkas progres tidak sesuai')}
         }
         menuTabContent.append(backupBtn,btn('Pulihkan dari berkas',()=>file.click()),file)
+        heading('Data di perangkat ini')
+        menuTabContent.append(el('p','bs-wa-note','Progres otomatis tersimpan di peramban. Profil bernama bersifat opsional. Siapa pun yang menggunakan profil peramban ini bisa melihat data lokal.'))
+        const privacy=el('output','bs-wa-note')
+        privacy.setAttribute('aria-live','polite')
+        menuTabContent.append(btn('Hapus profil bernama di perangkat',()=>{
+          if(!confirm('Hapus semua profil bernama, nomor WhatsApp dan salinan profil di peramban ini? Progres permainan aktif, unduhan dan data server tetap ada.'))return
+          try{
+            const keys=Object.keys(localStorage).filter(k=>k.startsWith('reef.snapshot.'))
+            for(const key of [ACTIVE_VISITOR_KEY,VISITOR_PROFILES_KEY,...keys])localStorage.removeItem(key)
+            nameIn.value=waIn.value=''
+            form.querySelectorAll('.wa-greet-link').forEach(n=>n.remove())
+            privacy.textContent='Profil lokal telah dihapus.'
+          }catch{privacy.textContent='Peramban memblokir penghapusan. Periksa data situs.'}
+        }),btn('Hapus rekor balap lokal',()=>{
+          if(!confirm('Hapus catatan waktu lama dan baru di peramban ini? Misi yang diselesaikan tetap tercatat.'))return
+          try{
+            localStorage.removeItem('laps');localStorage.removeItem('laps.circuit3')
+            scores=[];lastRace=null;racer={name:'',country:'ID'}
+            privacy.textContent='Rekor lokal dihapus.'
+          }catch{privacy.textContent='Rekor belum dapat dihapus.'}
+        }),privacy)
         heading('Profil opsional')
         // Save/Load Visitor Fish with Name + WhatsApp
         const saved = loadVisitorProfile();
         const form = el('form', 'bs-wa-form');
         form.append(el('div', 'bs-wa-note', 'Simpan progres ikanmu dengan Nama & WhatsApp di browser ini agar bisa dipakai lagi!'));
         const nameIn = el('input', 'bs-input') as HTMLInputElement;
-        nameIn.placeholder = 'Nama kamu';
+        nameIn.setAttribute('aria-label','Nama profil lokal');nameIn.placeholder = 'Nama kamu';
         nameIn.value = saved?.name || '';
         nameIn.required = true;
         const waIn = el('input', 'bs-input') as HTMLInputElement;
-        waIn.placeholder = 'Nomor WhatsApp (cth: 0822...)';
+        waIn.type='tel';waIn.setAttribute('aria-label','Nomor WhatsApp untuk profil');waIn.placeholder = 'Nomor WhatsApp (cth: 0822...)';
         waIn.value = saved?.whatsapp || '';
         waIn.required = true;
         const btnRow = el('div', 'bs-wa-btns');
