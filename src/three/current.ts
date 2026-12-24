@@ -14,6 +14,7 @@ export class Current {
   readonly laps=3
   readonly perLap=21
   start=0
+  countdown=0
   previous=0
   elapsed=0
   progress=0
@@ -45,6 +46,7 @@ export class Current {
   private point=new V()
   get qualified(){return this.clears>=12&&this.bestCombo>=3}
   get status(){
+    if(this.countdown>0)return 'Lap 1/3 · Bersiap '+Math.ceil(this.countdown/1000)+'\nAmbil 12 penguat · Kombo ×3\nHindari pelampung ×'
     const d=Math.max(0,((this.gate+1)/(this.perLap+1)-(this.progress*this.laps-this.lap+1))*this.distance)
     const side=this.offset(this.gate+1)-this.lane
     const steer=side>0?'→':'←'
@@ -133,6 +135,7 @@ export class Current {
     this.progress=this.gate=this.lane=this.speed=this.elapsed=this.checkpoint=this.laneSpeed=this.boost=0
     this.bestCombo=this.hits=this.clears=this.combo=this.until=0
     this.lapTimes=[];this.lap=1
+    this.countdown=3000
     this.previous=this.start=performance.now()
     this.course.visible=true
   }
@@ -143,9 +146,13 @@ export class Current {
   step(_dt:number,turn:number,throttle:number,dash:boolean,p:T.Vector3,paused=false){
     const now=performance.now()
     this.event=null
-    const dt=paused?0:Math.min(.25,(now-this.previous)/1000)
-    if(!paused)this.elapsed+=now-this.previous
+    const interval=paused?0:Math.max(0,now-this.previous)
+    const held=Math.min(this.countdown,interval)
+    this.countdown-=held
+    const dt=Math.min(.25,(interval-held)/1000)
+    this.elapsed+=interval-held
     this.previous=now
+    if(!dt&&paused)return Math.atan2(-this.forward.x,-this.forward.z)
     const wave=this.progress*this.laps*Math.PI*2
     this.drift=(.54+.36*this.lap)*Math.sin(wave*4+this.lap*.85)
     this.laneSpeed=T.MathUtils.damp(this.laneSpeed,turn*6.6+this.drift,9,dt)

@@ -582,6 +582,7 @@ const initialDesc = seedData.profile.tagline;
     }
     type RaceResult = {ms:number; species:string;lapTimes:number[];clears:number;hits:number;qualified:boolean;bestCombo:number}
     let lastRace:RaceResult|null=null
+    let previousRecord=0
     async function ranking() {
       closeMenu();
       modalContent.replaceChildren(el('div', 'octo-kicker', 'BALAP ARUS'), el('h3', 'octo-title', 'Catatan waktu'));
@@ -591,6 +592,10 @@ const initialDesc = seedData.profile.tagline;
         const run=lastRace
         const recap=el('div','race-recap')
         recap.append(el('strong','',clock(run.ms)+' · '+(run.qualified?'Lolos':'Latihan')),el('p','',run.clears+' penguat · '+run.hits+' benturan · Kombo ×'+run.bestCombo))
+        if(run.qualified&&previousRecord){
+          const diff=run.ms-previousRecord
+          recap.append(el('p','',diff===0?'Menyamai rekor perangkat':(diff<0?'Lebih cepat ':'Lebih lambat ')+clock(Math.abs(diff))+' dari rekor perangkat sebelumnya'))
+        }
         const splits=el('div','race-splits')
         run.lapTimes.forEach((ms,j)=>splits.append(el('span','','Lap '+(j+1)+' · '+clock(ms))))
         recap.append(splits)
@@ -624,6 +629,7 @@ const initialDesc = seedData.profile.tagline;
     }
     window.addEventListener('ocean-finish', async (ev) => {
       const run=(ev as CustomEvent<RaceResult>).detail
+      previousRecord=scores[0]?.ms??0
       lastRace=run
       if(!run.qualified){await ranking();return}
       const score={...racer,name:racer.name||'Tamu',ms:run.ms,species:run.species}
