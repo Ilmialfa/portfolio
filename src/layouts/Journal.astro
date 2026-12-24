@@ -7,13 +7,18 @@ const english=lang==='en';
 ---
 <BaseLayout lang={lang} title={title+' · '+profile.name} description={description || profile.tagline}>
  <div class="logbook">
+  <a class="jump-content" href="#main-reading">{english?'Skip to content':'Lewati navigasi'}</a>
   <header><a class="home" href="/">← &nbsp; {english?'Ilmi’s pier':'Dermaga Ilmi'}</a>
    <nav aria-label="Portfolio"><a href="/cv/">CV</a><a href="/karya/">{english?'Projects':'Karya'}</a><a href="/publikasi/">{english?'Research':'Publikasi'}</a><a href={'mailto:'+profile.email}>{english?'Contact':'Kontak'} ↗</a>{!english&&<a href="/en/" hreflang="en">English</a>}</nav>
   </header>
-  <main><slot/></main>
+  <main tabindex="-1" id="main-reading"><slot/></main>
   <footer><b>{profile.name}</b><a href={'mailto:'+profile.email}>{profile.email} ↗</a>   <button hidden id="copy-contact" type="button" data-address={profile.email} data-lang={lang}>{english?'Copy email':'Salin email'}</button></footer>
  </div>
 </BaseLayout>
+<style>
+ .jump-content:not(:focus){position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+ .jump-content:focus{display:block;background:#fff3d2;color:#183b3c;padding:12px}
+</style>
 <script>
  const copy=document.querySelector<HTMLButtonElement>('#copy-contact')!
  const en=copy.dataset.lang==='en'

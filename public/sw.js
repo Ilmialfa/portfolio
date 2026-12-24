@@ -1,11 +1,22 @@
-const CACHE_NAME = 'ilmialfaridzi-portfolio-v46';
+const CACHE_NAME = 'ilmialfaridzi-portfolio-v47';
 const PRECACHE_URLS = ['/', '/cv/', '/en/', '/karya/', '/publikasi/', '/admin/', '/teak.svg', '/manifest.webmanifest', '/favicon.svg', '/icon-512.png', '/og-image.png', '/sw-register.js'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(PRECACHE_URLS).catch(() => undefined))
+      .then(async cache=>{
+        // Keep the previous worker if essential reading routes fail to download.
+        await cache.addAll(PRECACHE_URLS)
+        const paths=new Set()
+        for(const page of ['/cv/','/karya/','/en/','/publikasi/']){
+          const html=await (await cache.match(page)).text()
+          for(const m of html.matchAll(/(?:src|href)="(\/_astro\/[\w.-]+\.(?:js|css|woff2))"/g))paths.add(m[1])
+          for(const m of html.matchAll(/href="(\/(?:karya|publikasi)\/[\w-]+\/)"/g))paths.add(m[1])
+        }
+        // Prioritize reading and avoid forcing the 3D bundle onto CV-only visits.
+        await Promise.allSettled([...paths].map(path=>cache.add(path)))
+      })
       .then(() => self.skipWaiting())
   );
 });
@@ -23,7 +34,7 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
-  if (request.method !== 'GET') return;
+  if(request.method!=='GET'||request.headers.has('range'))return
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
@@ -51,7 +62,7 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     fetch(request)
       .then((res) => {
-        if (res.ok && res.type === 'basic') {
+        if(res.ok&&res.type==='basic'&&!res.redirected&&!url.search){
           const copy = res.clone();
           caches.open(CACHE_NAME).then((c) => c.put(request, copy));
         }
@@ -60,7 +71,9 @@ self.addEventListener('fetch', (event) => {
       .catch(() => caches.open(CACHE_NAME).then(async cache => {
         const hit = await cache.match(request, { ignoreSearch: request.mode === 'navigate' });
         if (hit) return hit;
-        if (request.mode !== 'navigate') return Response.error();
+        if(request.mode!=='navigate')return Response.error()
+        if(url.pathname.startsWith('/karya/'))return cache.match('/karya/')
+        if(url.pathname.startsWith('/publikasi/'))return cache.match('/publikasi/')
         return (await cache.match('/cv/')) || Response.error();
       }))
   );
