@@ -474,10 +474,11 @@ const initialDesc = seedData.profile.tagline;
       mapWaypointsLayer.replaceChildren();
       previewedMapPinBtn = null;
       const distant=MAP_RANGE>500
+      rangeButton.setAttribute('aria-label',distant?'Tampilkan peta laguna':'Tampilkan peta samudra')
       rangeButton.textContent=distant?"Laguna":"Samudra"
       const pins=distant?[OCEAN_ZONES[0],...[
-        {id:'pelagic',x:-315,z:30,label:'Paus biru'},
-        {id:'cave',x:182,z:-108,label:'Goa'},
+        {id:'pelagic',x:-315,z:52,label:'Paus biru'},
+        {id:'cave',x:132,z:-91,label:'Goa'},
         {id:'trench',x:0,z:-650,label:'Rangka paus'},
         {id:'storm',x:0,z:-1010,label:'Pusaran'}
       ].map(v=>({...v,color:'#92eadc'}))]:OCEAN_ZONES
@@ -487,6 +488,7 @@ const initialDesc = seedData.profile.tagline;
         btn.type = 'button';
         btn.style.left = `${lx}%`;
         btn.style.top = `${ly}%`;
+        btn.disabled=!!world?.racing
         btn.setAttribute('aria-label',(distant?'Langsung ke ':'Berenang ke ')+z.label);
         const diamond = el('span', 'map-diamond-shape');
         diamond.style.borderColor = z.color;
@@ -496,6 +498,7 @@ const initialDesc = seedData.profile.tagline;
         else if (lx < 22) tip.classList.add('edge-left');
         btn.append(diamond, tip);
         btn.addEventListener('click', (e) => {
+          if(world?.racing){showCue('Hentikan balap dahulu');return}
           if (isTouchDevice && e.detail!==0 && previewedMapPinBtn !== btn) {
             e.preventDefault();
             previewedMapPinBtn?.classList.remove('is-previewed');
@@ -506,7 +509,7 @@ const initialDesc = seedData.profile.tagline;
           previewedMapPinBtn?.classList.remove('is-previewed');
           previewedMapPinBtn = null;
           closeMap();
-          if(distant)world?.travel(z.id==='pier'?'reef':z.id)
+          if(distant)world?.travel(z.id)
           else world?.swimToZone(z.id as typeof OCEAN_ZONES[number]['id']);
         });
         mapWaypointsLayer.append(btn);
@@ -516,7 +519,7 @@ const initialDesc = seedData.profile.tagline;
     function updateMapPlayerPin() {
       if (!lastHud || mapModal.classList.contains('hidden')) return;
       const [lx, ly] = worldToMapPct(lastHud.playerX, lastHud.playerZ);
-      document.getElementById('map-depth')!.textContent='Kedalaman '+Math.round(Math.max(0,lastHud.depth))+' m'
+      document.getElementById('map-depth')!.textContent=(lastHud.depth<.2?'Permukaan':Math.round(lastHud.depth)+' m · '+(lastHud.depth<20?'Dangkal':lastHud.depth<100?'Laut terbuka':'Laut dalam'))
       mapPlayerPin.style.left = `${lx}%`;
       mapPlayerPin.style.top = `${ly}%`;
       mapPlayerPin.style.transform = `translate(-50%, -50%) rotate(${lastHud.headingDeg}deg)`;
@@ -528,6 +531,7 @@ const initialDesc = seedData.profile.tagline;
       mapTerrainDrawn=false;renderOverheadMapTerrain();updateMapPlayerPin()
     }
     function openMap() {
+      if(world?.racing){openMenu('expedition');return}
       const range=lastHud&&Math.max(Math.abs(lastHud.playerX),Math.abs(lastHud.playerZ))>190?1120:205
       if(MAP_RANGE!==range){mapTerrainDrawn=false;MAP_RANGE=range}
       closeMenu();

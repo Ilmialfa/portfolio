@@ -150,6 +150,7 @@ export class OceanWorld {
     this.running = false;
     this.fishVel.setScalar(0);
     const points: Record<string, number[]> = {
+      pier: [-6,-1.65,2,-Math.PI/2],
       villa: [19, 2, 25, -Math.PI / 2],
       kelp:[-66,-9.94,32,0],
       shark:[-24.48,seabedHeight(-24,-48)+1.38,-45.5,0],
