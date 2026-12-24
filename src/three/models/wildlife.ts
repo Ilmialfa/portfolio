@@ -315,7 +315,7 @@ export function createMarineWildlife(publications: PublicationItem[], textures:P
   }
 
   // ── 5. Peaceful Sea Turtles (with sculpted 4 flippers, carapace rim, tail & eyes!) ──
-  const tShellMat = new THREE.MeshStandardMaterial({ color: '#15803d', roughness: 0.6, flatShading: true });
+  const tShellMat = new THREE.MeshStandardMaterial({color:'#497546',roughness:.48});
   const tRimMat = new THREE.MeshStandardMaterial({ color: '#a16207', roughness: 0.72 });
   const tSkinMat = new THREE.MeshStandardMaterial({ color: '#84cc16', roughness: 0.68 });
   const tEyeMat = new THREE.MeshBasicMaterial({ color: '#0f172a' });
@@ -324,7 +324,7 @@ export function createMarineWildlife(publications: PublicationItem[], textures:P
   flipShape.quadraticCurveTo(0.65, 0.28, 1.12, -0.08);
   flipShape.quadraticCurveTo(0.55, -0.22, 0, -0.14);
   flipShape.closePath();
-  const flipGeo = new THREE.ExtrudeGeometry(flipShape, { depth: 0.06, bevelEnabled: false });
+  const flipGeo = new THREE.ExtrudeGeometry(flipShape, {depth:.032,bevelEnabled:true,bevelSize:.021,bevelThickness:.018,bevelSegments:2});
   flipGeo.rotateX(Math.PI / 2);
 
   const turtles: { group: THREE.Group; fl: THREE.Object3D; fr: THREE.Object3D; cx: number; cz: number; cy: number; r: number; speed: number; phase: number }[] = [];
@@ -335,7 +335,7 @@ export function createMarineWildlife(publications: PublicationItem[], textures:P
     [54, 42, -9.2, 14, 3.8],
   ]) {
     const g = new THREE.Group();
-    const sh = new THREE.Mesh(new THREE.DodecahedronGeometry(0.9, 1), tShellMat);
+    const sh = new THREE.Mesh(new THREE.SphereGeometry(.9,28,16), tShellMat);
     sh.scale.set(0.88, 0.45, 1.18);
     const rim = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.09, 6, 18), tRimMat);
     rim.rotation.x = Math.PI / 2;
@@ -467,7 +467,7 @@ export function createMarineWildlife(publications: PublicationItem[], textures:P
         if(mp.lw&&!mp.rw){mp.lw.rotation.y=Math.sin(time*5+m.phase)*.58;mp.lw.position.x=-mp.lw.rotation.y*.6}
         if (mp.lw && mp.rw) {
           const cycle=time*1.63+m.phase
-          mp.stroke?.(cycle,.27)
+          if(playerPos.distanceToSquared(m.position)<65*65)mp.stroke?.(cycle,.27)
           m.group.rotateZ(Math.sin(cycle*.45)*.085)
           m.group.rotateX(.043*Math.sin(cycle-.89))
         }
@@ -537,10 +537,13 @@ export function createMarineWildlife(publications: PublicationItem[], textures:P
         const y = Math.max(seabedHeight(x,z)+1.26,t.cy+Math.sin(time*.7+t.phase)*.6);
         t.group.position.set(x, y, z);
         t.group.lookAt(t.cx + Math.cos(a + 0.1) * t.r, y, t.cz + Math.sin(a + 0.1) * t.r);
-        const glide=time*1.88+t.phase
+        const glide=time*1.58+t.phase+.38*Math.sin(time*1.58+t.phase)
+        t.group.rotateX(.045*Math.cos(glide-.67))
+        t.group.rotateZ(.065*Math.sin(a*2)+.025*Math.sin(glide))
+        t.group.position.y+=.052*Math.cos(glide-.24)
         const stroke=Math.sin(glide)+.18*Math.sin(glide*2)
         t.fl.rotation.y=.15+.36*Math.sin(glide-.55)
-        t.fr.rotation.y=-t.fl.rotation.y
+        t.fr.rotation.y=-t.fl.rotation.y+.048*Math.cos(glide)
         t.fl.rotation.x = stroke * 0.35;
         t.fr.rotation.x = stroke * 0.35;
         t.fl.rotation.z = Math.cos(glide)*.46;
