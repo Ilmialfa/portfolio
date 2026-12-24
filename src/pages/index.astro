@@ -852,6 +852,12 @@ const initialDesc = seedData.profile.tagline;
         );
       } else if (tab === 'missions') {
         heading('Misi penyelaman');
+        const survey=world?.getBiotaCounts().discovered??0
+        const missions=world?.achievements.length??0
+        const progress=el('progress')
+        progress.max=8;progress.value=missions
+        progress.setAttribute('aria-label','Misi yang sudah diselesaikan')
+        menuTabContent.append(el('strong','',missions+' dari 8 misi · '+survey+' biota'),progress)
         menuTabContent.append(
           el('p', 'bs-wa-note', 'Setiap misi unik memberi 130 XP. Kumpulkan juga koin di laut. Setelah terbuka, pilih Pakai di Koleksi untuk berganti ikan.')
         );
@@ -865,7 +871,21 @@ const initialDesc = seedData.profile.tagline;
           bio50: 'Temukan 50 biota',
           bio100: 'Temukan 100 biota',
         })) {
-          menuTabContent.append(el('div', 'bs-opt-row', (world?.achievements.includes(id) ? '✓  ' : '○  ') + name));
+          const done=world?.achievements.includes(id)
+          const goal=id.startsWith('bio')?Number(id.slice(3)):0
+          const row=el('div','bs-opt-row')
+          row.append(el('span','bs-opt-label',(done?'✓  ':'○  ')+name+(goal&&!done?' · Sisa '+Math.max(0,goal-survey):'')))
+          if(!done&&!world?.racing)row.append(btn(goal?'Cari':id==='race'?'Balap':'Menuju',()=>{
+            if(goal){
+              biotaFilterStatus='missing';biotaCat='ALL';biotaQuery=''
+              renderMenuTab('biota');return
+            }
+            if(id==='race'){renderMenuTab('expedition');return}
+            closeMenu()
+            if(id==='project')world?.swimToZone('projects')
+            else world?.travel(id==='article'?'trench':id)
+          }))
+          menuTabContent.append(row)
         }
         menuTabContent.append(btn('Koleksi & simpan ikan', () => renderMenuTab('evolution')));
       } else if (tab === 'options') {
