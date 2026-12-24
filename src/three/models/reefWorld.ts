@@ -388,6 +388,21 @@ export function createReefWorld(
       ribs.push(new THREE.BoxGeometry(.24,.58,3.99).rotateZ(-side*.21).translate(side*(3+j*.13),j*.62-1.23,i*4-6))
     }
   }
+  // Rigging hangs between the tilted mast and the surviving gunwales.
+  for(const side of [-1,1]){
+    for(const z of [-4.7,2.85]){
+      const rope=new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-1.6,12,-.4),new THREE.Vector3(side*1.55-1,6.1,z*.55),
+        new THREE.Vector3(side*3.61,1.72,z)
+      ])
+      ribs.push(new THREE.TubeGeometry(rope,14,.046,6,false))
+    }
+    for(let j=0;j<5;j++)ribs.push(new THREE.TorusGeometry(.267,.056,6,24).rotateY(Math.PI/2).translate(side*3.65,1.27,-5.3+j*2.46))
+  }
+  for(const wx of [-1.45,0,1.45]){
+    ribs.push(new THREE.BoxGeometry(.065,.93,.08).translate(wx,3.6,-7.29))
+    ribs.push(new THREE.BoxGeometry(.78,.06,.08).translate(wx,3.58,-7.29))
+  }
   ship.add(new THREE.Mesh(mergeGeometries(ribs),woodWreckMat))
   const sternBase = new THREE.Mesh(new THREE.BoxGeometry(5.1, 2.5, 4.0), woodWreckMat);
   sternBase.position.set(0, 3.5, -5.2);
@@ -407,7 +422,14 @@ export function createReefWorld(
   yardArm.rotation.z = 1.48;
   ship.add(yardArm);
   const sailWreckMat = new THREE.MeshStandardMaterial({ map: textures.wreckSail, roughness: 0.9, side: THREE.DoubleSide, transparent: true, alphaTest: 0.14 });
-  const sail = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 4.4), sailWreckMat);
+  const cloth=new THREE.PlaneGeometry(6.4,4.4,24,16)
+  const vertices=cloth.attributes.position
+  for(let i=0;i<vertices.count;i++){
+    const x=vertices.getX(i),y=vertices.getY(i),drop=.5-y/4.4
+    vertices.setXYZ(i,x-.2+.35*drop,y+.093*x+.12*Math.sin(x*4)*drop,.67*Math.sin(drop*Math.PI)+.14*drop*Math.cos(6*x))
+  }
+  cloth.computeVertexNormals()
+  const sail = new THREE.Mesh(cloth, sailWreckMat);
   sail.position.set(-0.35, 5.9, 0.22);
   ship.add(sail);
   const chestG = new THREE.Group();
