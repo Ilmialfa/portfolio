@@ -2118,7 +2118,7 @@ export class OceanWorld {
       this.hemiLight.intensity = ws.hemiIntensity * (1 - vortexStorm * 0.35) + ws.lightningFlash * 1.4;
       this.sunLight.intensity = ws.sunIntensity * (1 - vortexStorm * 0.65) + ws.lightningFlash * 3.2;
       this.sunLight.color.copy(ws.sunColor);
-      this.audio.setEnvironmentAudio(0, time, ws.id, ws.rain, ws.windStrength / 7, this.inCave, 0);
+      this.audio.setEnvironmentAudio(0, time, ws.id, ws.rain, ws.windStrength / 7, this.inCave, 0,Math.hypot(this.camera.position.x-12,this.camera.position.z-8));
     } else {
       const tMid = THREE.MathUtils.clamp((depth - 4) / 14, 0, 1);
       const tDeep = THREE.MathUtils.clamp((depth - 18) / 24, 0, 1);
@@ -2141,7 +2141,7 @@ export class OceanWorld {
         ? 0.35
         : THREE.MathUtils.lerp(1.9, 0.48, tDeep) * Math.max(0.28, ws.causticMul) + ws.lightningFlash * 1.4;
       this.sunLight.color.set('#7dd3fc').lerp(ws.sunColor, 0.22);
-      this.audio.setEnvironmentAudio(1, time, ws.id, ws.rain, ws.windStrength / 7, this.inCave, depth);
+      this.audio.setEnvironmentAudio(1, time, ws.id, ws.rain, ws.windStrength / 7, this.inCave, depth,Math.hypot(this.camera.position.x-12,this.camera.position.z-8));
     }
 
     sk.uTime.value = time;

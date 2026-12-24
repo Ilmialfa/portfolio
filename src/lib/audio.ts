@@ -107,6 +107,30 @@ export class OceanAudio {
   private nextStepTime = 0;
   private activePadOscs: OscillatorNode[] = [];
 
+  private coastSource:AudioBufferSourceNode|null=null
+  private coastGain:GainNode|null=null
+  private coastFilter:BiquadFilterNode|null=null
+  private loadingCoast=false
+  private async loadShoreline(){
+    const ctx=this.ctx
+    if(!ctx||this.muted||this.coastSource||this.loadingCoast||!this.master)return
+    this.loadingCoast=true
+    try{
+      const res=await fetch('/surf.mp3')
+      if(!res.ok)return
+      const buffer=await ctx.decodeAudioData(await res.arrayBuffer())
+      if(ctx!==this.ctx||ctx.state==='closed'||!this.master)return
+      const source=ctx.createBufferSource()
+      source.loop=true;source.buffer=buffer
+      const level=ctx.createGain(),filter=ctx.createBiquadFilter()
+      level.gain.value=0;filter.type='lowpass';filter.frequency.value=750
+      source.connect(filter).connect(level).connect(this.master)
+      source.start()
+      this.coastGain=level;this.coastFilter=filter;this.coastSource=source
+    }catch{/* The existing environment layer remains available offline. */}
+    finally{this.loadingCoast=false}
+  }
+
   public unlock(): void {
     if (this.started) {
       if (this.ctx && this.ctx.state === 'suspended') {
@@ -241,6 +265,7 @@ export class OceanAudio {
       windLfo.start();
 
       this.started = true;
+      void this.loadShoreline()
       this.startMusicScheduler();
     } catch {
       this.started = false;
@@ -354,6 +379,7 @@ export class OceanAudio {
 
   public setMuted(muted: boolean): void {
     this.muted = muted;
+    if(!muted)void this.loadShoreline()
     if (!muted && this.ctx) {
       this.nextStepTime = this.ctx.currentTime + 0.08;
     }
@@ -408,7 +434,8 @@ export class OceanAudio {
     rainAmt: number,
     windAmt: number,
     inCave: boolean,
-    depth: number
+    depth: number,
+    shoreDistance=0
   ): void {
     this.underwaterAmount = Math.max(0, Math.min(1, underwaterAmount));
     this.inCave = inCave;
@@ -425,9 +452,13 @@ export class OceanAudio {
     const uw = this.underwaterAmount;
 
     // Ocean surf muffles deeply underwater; intensifies on surface storms!
+    const nearBeach=Math.exp(-Math.max(0,shoreDistance-8)/34)
+    const presence=inCave?0:nearBeach*Math.exp(-Math.max(0,depth)/6)
+    this.coastGain?.gain.setTargetAtTime(presence*(1.08+.26*windAmt)*(1-.68*uw),now,.48)
+    this.coastFilter?.frequency.setTargetAtTime(uw?410:11500,now,.23)
     const surfFreq = 980 - uw * 680 + windAmt * (1 - uw) * 420;
     this.ambienceFilter.frequency.setTargetAtTime(Math.max(180, surfFreq), now, 0.16);
-    this.ambienceGain.gain.setTargetAtTime(0.14 + uw * 0.1 + windAmt * 0.12, now, 0.16);
+    this.ambienceGain.gain.setTargetAtTime((0.14 + uw * 0.1 + windAmt * 0.12)*(1-(this.coastSource?presence*.54:0)), now, 0.16);
 
     // Rain audio: crisp hiss above water, cozy muted patter right beneath surface, quiet in deep/cave!
     const depthMuffle = Math.exp(-Math.max(0, depth) / 12);
@@ -820,6 +851,11 @@ export class OceanAudio {
   }
 
   public dispose(): void {
+    this.coastSource?.stop()
+    this.coastSource?.disconnect()
+    this.coastGain?.disconnect()
+    this.coastFilter?.disconnect()
+    this.coastSource=null;this.coastGain=null;this.coastFilter=null
     if (this.schedulerTimer !== null) {
       window.clearInterval(this.schedulerTimer);
       this.schedulerTimer = null;
