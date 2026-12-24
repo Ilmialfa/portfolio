@@ -295,7 +295,7 @@ const initialDesc = seedData.profile.tagline;
     };
     let biotaQuery = '';
     let biotaCat = 'ALL';
-    let biotaFilterStatus: 'all' | 'discovered' = 'all';
+    let biotaFilterStatus: 'all' | 'missing' | 'discovered' = 'all';
 
     const preloader = document.getElementById('preloader')!;
     const portalRingFill = document.getElementById('portal-ring-fill') as unknown as SVGCircleElement;
@@ -1163,7 +1163,9 @@ const initialDesc = seedData.profile.tagline;
         const searchIn = el('input', 'bs-input') as HTMLInputElement;
         searchIn.placeholder = 'Cari ikan, paus, nama Latin...';
         searchIn.value = biotaQuery;
+        searchIn.setAttribute('aria-label','Cari biota berdasarkan nama atau habitat')
         const catSel = el('select', 'bs-select') as HTMLSelectElement;
+        catSel.setAttribute('aria-label','Kategori biota')
         const allOpt = el('option', '', 'Semua Kategori') as HTMLOptionElement;
         allOpt.value = 'ALL';
         catSel.append(allOpt);
@@ -1173,21 +1175,26 @@ const initialDesc = seedData.profile.tagline;
           if (biotaCat === cat) opt.selected = true;
           catSel.append(opt);
         });
-        const statusBtn = el('button', 'bs-outline-btn sm', biotaFilterStatus === 'discovered' ? 'Ditemukan' : 'Semua');
+        const statusBtn = el('button', 'bs-outline-btn sm', biotaFilterStatus==='missing'?'Belum ditemukan':biotaFilterStatus === 'discovered' ? 'Ditemukan' : 'Semua');
         statusBtn.type = 'button';
         filterRow.append(searchIn, catSel, statusBtn);
         menuTabContent.append(filterRow);
 
+        const tally=el('output','bs-wa-note')
+        tally.setAttribute('aria-live','polite')
+        menuTabContent.append(tally)
         const listBox = el('div', 'bs-biota-list');
         const renderList = () => {
           listBox.replaceChildren();
           const q = biotaQuery.trim().toLowerCase();
           const filtered = MARINE_CATALOG.filter((sp) => {
+            if(biotaFilterStatus==='missing'&&discIds.has(sp.id))return false
             if (biotaCat !== 'ALL' && sp.category !== biotaCat) return false;
             if (biotaFilterStatus === 'discovered' && !discIds.has(sp.id)) return false;
             if (q && !(`${sp.nameId} ${sp.nameEn} ${sp.scientificName} ${sp.habitat} ${sp.category}`.toLowerCase().includes(q))) return false;
             return true;
           });
+          tally.textContent=filtered.length+' dari '+MARINE_CATALOG.length+' biota · '+statusBtn.textContent
           if (filtered.length === 0) {
             listBox.append(el('div', 'bs-opt-label', 'Tidak ada spesies cocok dengan filter ini.'));
             return;
@@ -1202,6 +1209,8 @@ const initialDesc = seedData.profile.tagline;
             names.append(el('strong', '', `${found ? '✓ ' : ''}${sp.nameId}`), el('em', '', sp.scientificName));
             const goBtn = el('button', 'bs-outline-btn sm', 'Ke Habitat');
             goBtn.type = 'button';
+            goBtn.setAttribute('aria-label','Ke habitat '+sp.nameId)
+            goBtn.disabled=!!world?.racing
             goBtn.addEventListener('click', () => {
               closeMenu();
               world?.swimToZone(sp.zoneHint);
@@ -1217,8 +1226,8 @@ const initialDesc = seedData.profile.tagline;
         searchIn.addEventListener('input', () => { biotaQuery = searchIn.value; renderList(); });
         catSel.addEventListener('change', () => { biotaCat = catSel.value; renderList(); });
         statusBtn.addEventListener('click', () => {
-          biotaFilterStatus = biotaFilterStatus === 'all' ? 'discovered' : 'all';
-          statusBtn.textContent = biotaFilterStatus === 'discovered' ? 'Ditemukan' : 'Semua';
+          biotaFilterStatus = biotaFilterStatus==='all'?'discovered':biotaFilterStatus==='discovered'?'missing':'all';
+          statusBtn.textContent = biotaFilterStatus==='missing'?'Belum ditemukan':biotaFilterStatus === 'discovered' ? 'Ditemukan' : 'Semua';
           renderList();
         });
         renderList();
