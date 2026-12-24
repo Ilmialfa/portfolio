@@ -43,6 +43,17 @@ export function createSeaCave(textures: ProceduralTexturePack, colliders: Collid
         for (let j = 0; j < 4; j++)
           polyp(x - dx * (b + 0.2 + rand()), -23 + rand() * 5, z - dz * (b + 0.2 + rand()), 0.14 + rand() * 0.42);
     }
+    const section=rooms.findIndex(([x,z])=>x===cx&&z===cz)
+    const mineral=['#4cbbad','#6ca6df','#df9952','#ad81e5'][section]
+    const peaks=[3,5,7,2][section]
+    for(let j=0;j<peaks;j++){
+      const offset=(j-(peaks-1)/2)*(section===3?8:1.8)
+      const height=section===3?14:6+3*Math.cos(j*2+.5)
+      const x=cx+offset,z=cz-10-Math.abs(offset)*.4
+      rock.add(new THREE.CylinderGeometry(.24,1.16,height,6),mineral,x,-27+height/2,z)
+      rock.add(new THREE.ConeGeometry(.45,1.61,6),mineral,x,-26.22+height,z)
+      colliders.addCylinder('spire-'+section+'-'+j,x,z,-27,-25.5+height,.91)
+    }
     rock.add(new THREE.RingGeometry(6, r + 3, 56).rotateX(Math.PI / 2), '#1c344a', cx, 6, cz);
     for (let k = 0; k < 16; k++) {
       const a = k * 0.39;
