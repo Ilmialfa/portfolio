@@ -309,13 +309,19 @@ export function coast(tex: ProceduralTexturePack,water:T.ShaderMaterial) {
       birds.position.set(32 * Math.cos(t * 0.18), 18, 32 * Math.sin(t * 0.18));
       pod.forEach((f, i) => {
         const a = t * 0.083 - i * 0.095,
-          phase = t * 1.6 - i * 0.5;
+          phase = t * 1.29 - i * .68;
         f.root.visible = Math.abs(pos.x + 315) < 170;
         if (!f.root.visible) return;
-        f.root.position.set(-315 + Math.sin(a) * 46, i ? -2.2 + 3.65 * Math.sin(phase) : -10, -2 + Math.cos(a) * 36 + i * 2.6);
+        // The pod follows the tangent of an ellipse and breathes in staggered arcs.
+        const x=-315+Math.sin(a)*46,z=-2+Math.cos(a)*36+i*2.6
+        const vx=.083*46*Math.cos(a),vz=-.083*36*Math.sin(a)
+        const surface=waveHeightAt(x,z,t,w)
+        const depth=i?-2.1+3.56*Math.sin(phase):-9.5+1.58*Math.sin(.32*t)
+        const vy=i?4.59*Math.cos(phase):.506*Math.cos(.32*t)
+        f.root.position.set(x,depth+(i?.54*surface:0),z)
         f.root.rotation.order = 'YXZ';
-        f.root.rotation.set(i ? 0.68 * Math.cos(phase) : 0, a - Math.PI / 2, 0);
-        f.update(t + i, 5, 0, 'swim');
+        f.root.rotation.set(Math.atan2(vy,Math.hypot(vx,vz)),Math.atan2(-vx,-vz),i?.12*Math.sin(phase-.5):.065*Math.sin(t*.37))
+        f.update(t+i,Math.hypot(vx,vy,vz),0,'swim');
       });
     },
   };
