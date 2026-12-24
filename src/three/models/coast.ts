@@ -133,6 +133,29 @@ export function coast(tex: ProceduralTexturePack,water:T.ShaderMaterial) {
   for (const z of [16, 25, 34]) villa.box(32, 7.84, z, 14, 0.32, 0.2, dark);
   // Two pitched tile slopes, a ridge beam and a shaded veranda.
   for(const side of [-1,1]){
+    // Louvered gable screens shade the reading corners, leaving the center open.
+    const edge=25+side*8.96
+    for(const x of [26.45,29.2,34.8,37.55]){
+      villa.box(x,6.06,edge,.108,3.32,.15,dark)
+      villa.box(x,4.57,edge,.22,.24,.23,linen)
+      villa.box(x,7.55,edge,.23,.17,.235,sun)
+    }
+    for(const x of [27.82,36.18]){
+      for(let j=0;j<12;j++){
+        const slat=new T.BoxGeometry(2.7,.1,.19).rotateX(side*.47)
+        villa.add(slat,j%3===0?'#b27a4a':wood,x,5.74+j*.152,edge)
+      }
+    }
+    for(let n=0;n<14;n++){
+      const x=26.2+n*.89
+      villa.box(x,4.94,edge,.086,.99,.086,wood)
+      if(n<13)for(const d of [-1,1])villa.box(x+.445,4.98,edge,.059,1.16,.063,wood,d*.85)
+    }
+    villa.box(32,5.46,edge,12.28,.136,.174,linen)
+    if(side===1)for(let n=0;n<13;n++){
+      const x=25.42-n*.45,y=4.42-n*.32
+      villa.box(x-.2,y+.013,25,.048,.035,7.16,'#cc9a64')
+    }
     const pitch=-side*.397
     villa.box(32+side*3.87,9.48,25,8.54,.18,20.6,sea,pitch)
     for(let j=0;j<17;j++){
