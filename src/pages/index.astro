@@ -10,7 +10,7 @@ const initialDesc = seedData.profile.tagline;
 <BaseLayout title={initialTitle} description={initialDesc}>
   <output id="timing" aria-live="off"></output>
   <div id="ocean-recovery" hidden role="alert"><strong>Tampilan laut terhenti.</strong><a href="/cv/">Baca CV</a><a href="/">Muat ulang</a></div>
-  <nav id="dive-tour" aria-label="Tur pilihan" hidden>
+  <nav id="dive-tour" aria-label="Tur pilihan Ilmi" hidden>
     <button id="tour-prev" type="button" aria-label="Titik sebelumnya">←</button>
     <output id="tour-step"></output>
     <button id="tour-next" type="button">Lanjut →</button>
@@ -651,16 +651,24 @@ const initialDesc = seedData.profile.tagline;
     let tourIndex=-1
     const highlights=['gurindam','nailartbyaraa','pkkmb-oneqr']
     const stops=['Gerbang karang','Gurindam','Nail Art','OneQR','Paus','Kenali Ilmi']
-    function endTour(){tourIndex=-1;tour.hidden=true}
+    function endTour(){
+      tourIndex=-1;tour.hidden=true
+      try{sessionStorage.removeItem('ilmi.tour')}catch{}
+      if(!focusedDialog)btnMenu.focus({preventScroll:true})
+    }
     function showStop(index:number){
       if(index>=stops.length||index<0){endTour();return}
       tourIndex=index
+      try{sessionStorage.setItem('ilmi.tour',String(index))}catch{}
       closeMenu()
       const next=document.getElementById('tour-next')!
       next.textContent=index===stops.length-1?'Selesai':'Lanjut →'
       ;(document.getElementById('tour-prev') as HTMLButtonElement).disabled=index===0
       document.getElementById('tour-step')!.textContent=(index+1)+' / '+stops.length+' · '+stops[index]
-      if(index===0||index===4)world?.travel(index===0?'reef':'pelagic')
+      if(index===0||index===4){
+        world?.travel(index===0?'reef':'pelagic')
+        next.focus({preventScroll:true})
+      }
       else if(index===5)openMonumentModal({kind:'profile',data:portfolio.profile})
       else{
         const project=portfolio.projects.find(p=>p.id===highlights[index-1])
@@ -693,6 +701,12 @@ const initialDesc = seedData.profile.tagline;
         menuTabContent.append(el('p','bs-wa-note','Ikuti enam titik dari terumbu ke karya Ilmi. Tutup papan untuk melanjutkan atau berhenti kapan saja.'))
         if(world?.racing)menuTabContent.append(el('p','bs-wa-note','Selesaikan atau hentikan balap lebih dulu.'))
         else{
+          let resume=tourIndex
+          if(resume<0)try{resume=Number(sessionStorage.getItem('ilmi.tour')??'-1')}catch{}
+          if(Number.isInteger(resume)&&resume>=0&&resume<stops.length){
+            const where=resume
+            menuTabContent.append(btn('Lanjut dari '+stops[where],()=>showStop(where)))
+          }
           if(tourIndex>=0)menuTabContent.append(btn('Akhiri tur',()=>{endTour();closeMenu()}))
           stops.forEach((name,i)=>menuTabContent.append(btn((i+1)+' · '+name,()=>showStop(i))))
         }
@@ -1709,12 +1723,13 @@ const initialDesc = seedData.profile.tagline;
     });
 
     btnStart.addEventListener('click', () => {
+      btnStart.blur()
       preloader.classList.add('fade-out');
       if(matchMedia('(prefers-reduced-motion:reduce)').matches)world?.skipIntro()
       else world?.startAutoIntro();
     });
     btnPreloaderAudio.addEventListener('click', () => world?.toggleMute());
-    btnPreloaderCv.setAttribute('aria-label','Buka karya dan CV tanpa dunia 3D');
+    btnPreloaderCv.setAttribute('aria-label','Buka CV tanpa dunia 3D');
     btnIntroSkip.addEventListener('click', () => world?.skipIntro());
 
     btnMenu.addEventListener('click', () => openMenu());
@@ -1793,7 +1808,7 @@ const initialDesc = seedData.profile.tagline;
       if (!monumentModal.classList.contains('hidden')) syncOctoScrollHint();
     });
     window.addEventListener('beforeunload', () => world?.dispose());
-    if (new URLSearchParams(window.location.search).get('qa') === '1') {
+    if (['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&new URLSearchParams(window.location.search).get('qa')==='1') {
       (window as unknown as Record<string, unknown>).__oceanQA = world.getQaBridge();
     }
   </script>

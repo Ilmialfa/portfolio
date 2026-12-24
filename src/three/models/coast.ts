@@ -108,11 +108,13 @@ export function walker(shirt: string, skin = '#ac6044', style = 0) {
     body.add(pages)
   }
   const last=new V()
-  let stride=0,started=false
+  let stride=0,started=false,greeting=0,lastMove=0
   return {
     root,
     move(t: number, speed: number, wave = false) {
       const step=last.distanceTo(root.position)
+      greeting=T.MathUtils.damp(greeting,wave?1:0,4,Math.min(.1,Math.max(0,t-lastMove)))
+      lastMove=t
       if(started&&step<1.2)stride+=step*4.8
       started=true
       last.copy(root.position)
@@ -130,7 +132,7 @@ export function walker(shirt: string, skin = '#ac6044', style = 0) {
         const phase=stride+(i%4>=2?Math.PI:0)
         const f=Math.sin(phase)*amount
         b.rotation.x=i%2?(i>3?.22+.21*Math.max(0,f):-.64*Math.max(0,Math.cos(phase))*amount):f*(i>3?-.44:.58)
-        b.rotation.z=i===6&&wave?2.17+.13*Math.sin(t*2):i===7&&wave?.59*Math.sin(t*4):i===4?-.115:i===6?.115:0
+        b.rotation.z=i===6?.115+greeting*(2.055+.13*Math.sin(t*2)):i===7?.59*greeting*Math.sin(t*4):i===4?-.115:0
       });
     },
   };

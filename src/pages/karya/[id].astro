@@ -89,7 +89,10 @@ const {item:p}=Astro.props;
      attendance.querySelector('progress')!.value=count
      attendance.querySelector('output')!.textContent=count+' dari '+inputs.length+' hadir · '+(pending.length?'Belum hadir — '+pending.join(', '):'Semua peserta hadir')
    }
-   attendance.addEventListener('reset',()=>queueMicrotask(refresh))
+   attendance.addEventListener('reset',()=>{
+     attendance.querySelectorAll<HTMLInputElement>('input').forEach(input=>input.checked=input.defaultChecked)
+     refresh()
+   })
    attendance.addEventListener('change',refresh)
    refresh()
  }

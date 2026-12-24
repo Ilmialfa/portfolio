@@ -1,6 +1,6 @@
 # Lautan Ilmi · Catatan desain dan pengujian
 
-**M. Ilmi Alfaridzi**  ·  33 tahap manual  ·  22 Desember 2026  ·  Dilanjutkan dari basis db84ac4
+**M. Ilmi Alfaridzi**  ·  33 tahap manual  ·  24 Desember 2026  ·  Dilanjutkan dari basis db84ac4
 
 ## Titik lanjut
 
@@ -13,6 +13,217 @@ Tahap 1–8 dikirim ke produksi berturut-turut melalui cbfead9, de32ea5, 1e831fd
 - **Tantangan kumulatif**. Syarat misi unik, koin dan XP untuk Kepe adalah 2/4/320, Manta 3/8/550, Penyu 4/11/760, Lumba-lumba 5/14/950, Hiu 6/17/1150, Orca 7/20/1320 dan Paus Biru 8/24/1500. Tidak ada tantangan yang menghalangi akses CV atau karya.
 - **Gerak**. Sirip memiliki 24 segmen untuk pemain dan 16 untuk pari pembawa publikasi. Pangkal memimpin ujung dengan jeda fase, tepi belakang memilin dan panjang mengikuti busur. Uji numerik 360 bingkai per model menghasilkan normal hingga dan selisih panjang di bawah 0,000001 unit. Pemeriksaan visual dilakukan saat meluncur dan akselerasi. Penyu juga memakai fase berkelanjutan. Dorongan dan hambatan air dihitung bersama, transisi kedalaman dibuat bertahap, lompatan diberi jeda dan ledakan mendorong menjauhi titik tumbukan.
 - **Batas bukti**. Pengujian menggunakan Chrome di komputer dengan emulasi sentuh. Sensasi saat bermain di ponsel fisik dan keseimbangan tantangan jangka panjang masih perlu penilaian pemain. Sasaran visual Ultra HD diuji terpisah dari kemampuan menjaga laju bingkai.
+
+## Catatan rilis per tahap
+
+**Pembaruan 24 Desember 2026** · [Situs publik](https://ilmialfaridzi.my.id/) · [CV](https://ilmialfaridzi.my.id/cv/) · [Karya](https://ilmialfaridzi.my.id/karya/)
+
+Setiap tahap dikirim terpisah dari cabang main. Dua koreksi atas laporan pemain masuk lebih awal daripada penguatan akhir tahap 29. Pemeriksaan TypeScript dan build statis menghasilkan 31 halaman setiap rilis. Konfirmasi Vercel menunjukkan hasil deploy. Hasil uji interaksi di bawah berasal dari pratinjau lokal dengan kebijakan konten produksi, kecuali jika disebut lain. Tidak ada jadwal atau agen otomatis yang menjalankan tahapan.
+
+**01 · Pembuka dan terumbu · [cbfead9](https://github.com/Ilmialfa/portfolio/commit/cbfead9)**
+
+Integrasi pekerjaan lokal, kilau bias cahaya, target villa disamakan dengan judul. Koreksi dff5c8d memisahkan koleksi dan ikan aktif.
+
+Enam target villa × dua ukuran cocok. Uji ulang Enter biasa dan numpad pada papan Riset.
+
+**02 · Gurita dan papan · [de32ea5](https://github.com/Ilmialfa/portfolio/commit/de32ea5)**
+
+Tambah bintik kulit, pantulan tepi, kontur kepala serta sambungan kuningan.
+
+Papan proyek terbuka. Judul dan kontrol dapat dibaca. Ketelitian genggaman masih perlu dinilai pada sudut samping.
+
+**03 · Kayu malam · [1e831fd](https://github.com/Ilmialfa/portfolio/commit/1e831fd)**
+
+Panel berwarna kayu tua dengan pencahayaan hangat dan area tekan lebih besar.
+
+Tema malam tetap terbawa ke halaman Inggris pada kedua ukuran.
+
+**04 · Dermaga dan Oyen · [db2d732](https://github.com/Ilmialfa/portfolio/commit/db2d732)**
+
+Perhalus bulu, arah pandang, telinga, lonceng dan ekor. Pisahkan pintasan Proyek dan CV.
+
+Enter dari pembuka melewati animasi sampai fase eksplorasi. Peninjauan lewat cuplikan pembuka dan lari.
+
+**05 · CV · [70e8c09](https://github.com/Ilmialfa/portfolio/commit/70e8c09)**
+
+Sediakan ringkasan jumlah karya, pengalaman, publikasi dan cetak ringkas.
+
+Tautan 17 karya dan 8 publikasi tersedia. Cetak ringkas memuat tiga karya pilihan.
+
+**06 · Kamera dan fisika · [6ea02c1](https://github.com/Ilmialfa/portfolio/commit/6ea02c1)**
+
+Normalkan roda, pulihkan kamera lewat Home, redam pergantian arah dan batasi lompat berulang.
+
+Uji berenang, akselerasi, perjalanan dan kamera di beberapa kedalaman. Respons tiap jenis tetikus belum diukur.
+
+**07 · Hiu · [c9475fc](https://github.com/Ilmialfa/portfolio/commit/c9475fc)**
+
+Tekukan tubuh meningkat menuju ekor, tambah detail moncong dan bahan kulit.
+
+Tinjauan awal penampakan hiu, lintasan dan bayangan ada di galeri. Periksa lagi pada GPU ponsel.
+
+**08 · Terumbu · [44ca621](https://github.com/Ilmialfa/portfolio/commit/44ca621)**
+
+Beda warna menurut wilayah, tepian hangat dan arsiran karang meja.
+
+Periksa cuplikan laguna. Uji foto 4K di tahap 27 menunjukkan detail pada satu bingkai.
+
+**09 · Kualitas · [ff299db](https://github.com/Ilmialfa/portfolio/commit/ff299db)**
+
+Batasi jumlah piksel sesuai kelas dan orientasi, tampilkan waktu bingkai, pertahankan pilihan manual.
+
+Chrome Intel UHD 1280 × 720 kualitas tinggi. Rata-rata FPS laguna 83,6, berenang 77,3, kapal 80,1, badai 137,2 dan kembali 72,9. P95 waktu bingkai masing-masing 14,1, 20,8, 14,1, 7,4 dan 20,9 ms.
+
+**10 · Katalog · [086642c](https://github.com/Ilmialfa/portfolio/commit/086642c)**
+
+Pintasan teknologi, hapus pencarian dan tautan kembali yang mempertahankan kata kunci.
+
+OneQR menghasilkan satu karya dan kembali dengan filter yang sama. Setelah reset ada 17. Laravel menghasilkan empat karya.
+
+**11 · Gurindam · [c015507](https://github.com/Ilmialfa/portfolio/commit/c015507)**
+
+Demonstrasi sebab dan akibat memakai dua habitat berkapasitas empat.
+
+Tombol End pada slider menampilkan 8 ikan, masing-masing empat per terumbu. Contoh bersifat konseptual.
+
+**12 · Nail Art · [f160cef](https://github.com/Ilmialfa/portfolio/commit/f160cef)**
+
+Hubungkan warna desain dengan pratinjau dan ringkasan waktu pengelola.
+
+Pilihan Laguna dan Mutiara mengubah ringkasan tanpa mengirim pemesanan.
+
+**13 · OneQR · [99c5a1b](https://github.com/Ilmialfa/portfolio/commit/99c5a1b)**
+
+Rekonsiliasi kehadiran, progres, dan nama yang belum hadir.
+
+Terjadi kondisi reset ketika centang kosong tetapi teks masih 1. Diperbaiki pada tahap 33. Uji ulang memastikan 0 dari 3 pada kedua ukuran.
+
+**14 · Riwayat · [e6f9a16](https://github.com/Ilmialfa/portfolio/commit/e6f9a16)**
+
+Tahun yang disebut pada arsip dapat dipilih langsung.
+
+Pintasan tahun pertama menghasilkan 1 dari 9 peran. Tombol Semua menghapus kata kunci. Filter berdasarkan tahun tertulis.
+
+**15 · Riset · [042b3c4](https://github.com/Ilmialfa/portfolio/commit/042b3c4)**
+
+Pencarian judul atau penerbit, unduh teks rujukan dari sumber yang tersedia.
+
+Cari SARIMA, buka detail, unduh pub-1.txt di dua ukuran. Tidak menambah metadata yang tidak ada di sumber.
+
+**16 · Kontak · [60e8dbf](https://github.com/Ilmialfa/portfolio/commit/60e8dbf)**
+
+Salin alamat, pilih manual bila akses papan klip ditolak, dan tautan diskusi Inggris.
+
+Halaman Inggris dan kontrol kontak terbuka pada dua ukuran. Tidak ada pesan yang dikirim.
+
+**17 · Peta · [916a300](https://github.com/Ilmialfa/portfolio/commit/916a300)**
+
+Posisi peta paus dan goa diselaraskan. Dermaga memiliki tujuan sendiri, ada label kedalaman.
+
+Tombol Dermaga Kayu lewat Enter tiba di sekitar x −6, y −1,65, z 2. Peta saat lomba mengarahkan ke kontrol balap.
+
+**18 · Bangkai kapal · [592d3fc](https://github.com/Ilmialfa/portfolio/commit/592d3fc)**
+
+Lengkung layar mengikuti tiang, tambah tali temali, bingkai jendela serta lubang lambung dalam geometri gabungan.
+
+TypeScript dan build lulus. Angka FPS kapal di atas diambil sebelum tambahan ini dan perlu diukur kembali.
+
+**19 · Kelp · [0cc2cd0](https://github.com/Ilmialfa/portfolio/commit/0cc2cd0)**
+
+Kayuhan penyu memiliki fase tenaga dan luncur. Cangkang membulat. Perhitungan sirip pari liar dibatasi sesuai jarak.
+
+Rute kelp menampilkan penyu dan pari. Uji matematika sirip ada pada koreksi awal.
+
+**20 · Paus · [2c99000](https://github.com/Ilmialfa/portfolio/commit/2c99000)**
+
+Orientasi mengikuti turunan lintasan, lompatan lumba-lumba berjarak, tinggi dipengaruhi gelombang.
+
+Paus terlihat saat ekspedisi dan tur. Peninjauan siluet jarak dekat masih disarankan.
+
+**21 · Goa · [6627e6f](https://github.com/Ilmialfa/portfolio/commit/6627e6f)**
+
+Empat tujuan, bentuk mineral dan warna berbeda, ditambah pembatas tumbukan.
+
+Keempat posisi berhasil dituju. Pilar semula menggantung sekitar satu meter, kemudian ditambatkan ke dasar pada tahap 22.
+
+**22 · Palung · [97a5b8c](https://github.com/Ilmialfa/portfolio/commit/97a5b8c)**
+
+Sembilan koloni cacing tabung di sekitar kerangka, disatukan dengan geometri tulang.
+
+Kerangka dan penanda publikasi terlihat di kedalaman sekitar 181 meter. Koloni merupakan detail lingkungan.
+
+**23 · Villa · [69a1d50](https://github.com/Ilmialfa/portfolio/commit/69a1d50)**
+
+Tambah kisi, trim tangga, pagar silang dan bingkai kayu di sisi ruang baca.
+
+Berjalan masuk lewat tangga mencapai x sekitar 30,7 dan y 4,45 pada dua ukuran.
+
+**24 · Manusia · [7d72303](https://github.com/Ilmialfa/portfolio/commit/7d72303)**
+
+Dua pembaca memegang buku terbuka. Perhalus putar balik dan lambaian pengunjung pantai.
+
+Periksa tampilan dermaga, tangga dan interior. Figur masih berupa karakter 3D bergaya ilustratif.
+
+**25 · Ombak · [32bfbcc](https://github.com/Ilmialfa/portfolio/commit/32bfbcc)**
+
+Muat sampel stereo hanya saat suara aktif. Volume dan frekuensi disesuaikan menurut pantai, angin, kedalaman dan goa.
+
+Chrome mengunduh MP3 528.333 bita sekali dan mendekode 24 detik dua kanal. Sampel dibuat dengan Sound dan disambung silang, belum didengar lewat speaker fisik.
+
+**26 · Ensiklopedia · [fede1ce](https://github.com/Ilmialfa/portfolio/commit/fede1ce)**
+
+Filter belum ditemukan, informasi jumlah hasil dan tombol habitat bernama.
+
+Tampil 174 entri. Saat filter belum ditemukan aktif, tidak ada kartu bertanda ditemukan.
+
+**27 · Foto · [62ee372](https://github.com/Ilmialfa/portfolio/commit/62ee372)**
+
+Render ulang sesuai aspek kamera sampai 3840 piksel, tanpa rangkaian bloom. Mode Ringan dibatasi 1920 piksel.
+
+JPEG 3840 × 2160 berhasil diunduh dari kanvas 1280 × 720. Ukuran kanvas sesudah ekspor kembali 1280 × 720.
+
+**28 · Tantangan · [78a2f57](https://github.com/Ilmialfa/portfolio/commit/78a2f57)**
+
+Ringkas delapan misi, sisa biota dan pintasan tiap tujuan. Pilihan Pakai terpisah dari hadiah.
+
+Uji profil batas, koin terakhir, ikan terkunci dan muat ulang pada dua ukuran. Belum ada pemain yang menamatkan semua misi dalam satu sesi uji.
+
+**29 · Balap · [b537a0a](https://github.com/Ilmialfa/portfolio/commit/b537a0a)**
+
+Revisi utama 63796c4 dilanjutkan hitung mundur dan pembanding rekor. A/D atau stik mengendalikan jalur, W dan Shift untuk laju.
+
+Uji terakhir 25,393 + 24,759 + 23,403 = 73,555 detik. 28 penguat, 0 benturan, kombo 8. Ulang kembali ke lap pertama. API diuji lokal dengan penyimpanan tiruan.
+
+**30 · Privasi · [550e6f9](https://github.com/Ilmialfa/portfolio/commit/550e6f9)**
+
+Pisahkan penghapusan profil bernama dan peringkat perangkat. Beri keterangan penyimpanan di peramban.
+
+Kunci profil dan rekor contoh hilang setelah konfirmasi dalam profil uji terisolasi. Tidak ada data pengunjung asli yang dihapus.
+
+**31 · Studio · [7ae8439](https://github.com/Ilmialfa/portfolio/commit/7ae8439)**
+
+Batas impor 512 KiB, pemeriksaan struktur, judul dan ID, ringkasan draf, batasi asal penyimpanan dev.
+
+Sepuluh tab aktif pada dua ukuran. Kode antarmuka lokal bukan autentikasi server. Tidak ada penulisan data pemilik selama uji.
+
+**32 · Luring · [a9c704f](https://github.com/Ilmialfa/portfolio/commit/a9c704f)**
+
+Simpan indeks dan rute baca, batasi cache parameter, tambah akses langsung ke isi lewat keyboard.
+
+Setelah membuka CV, peramban dimatikan jaringan. Katalog, Gurindam, publikasi pertama, CV dan halaman Inggris masing-masing mendapatkan respons 200 dari service worker.
+
+**33 · Tur dan rilis · rilis v48**
+
+Lanjutkan tur dalam tab, kelola fokus serta batasi alat uji ke loopback. Perbarui gambar berbagi dan samakan angka reset OneQR.
+
+Enam titik sampai Selesai pada dua ukuran. Pintasan lanjut ke Nail Art terlihat setelah pemulihan sesi. Tinjau kembali semua batas bukti sebelum menyatakan sasaran mutu lulus.
+
+### Batas pemeriksaan
+
+- Uji memakai Chrome Windows 1280 × 720 dan emulasi sentuh 390 × 844. Perangkat Android fisik, iOS Safari, pembaca layar, pemulihan GPU di perangkat nyata dan sesi bermain terus-menerus 30 menit belum diverifikasi. Target 60 FPS untuk semua perangkat tetap sasaran, bukan hasil yang dijamin.
+- Ultra HD adalah opsi tangkapan kamera pada perangkat yang mendukung. Kualitas bermain menyesuaikan beban. Model dibuat bergaya ilustratif dengan geometri dan pencahayaan 3D. Sebagian spesies memakai ulang bentuk dasar.
+- Sinkronisasi lintas perangkat dan layanan peringkat eksternal tidak diaktifkan. Uji ini tidak memverifikasi ketersediaan semua situs eksternal maupun ketahanan server kompetitif terhadap manipulasi skor.
+- Bagian setelah catatan rilis memuat rancangan awal, uji lokal terdahulu dan daftar penerimaan lengkap. Jika ada perbedaan angka atau instruksi, gunakan catatan rilis di atas. Simpan data sebelum rollback dan pilih deployment Vercel sebelumnya yang teruji. Jika mengembalikan kode, naikkan versi cache agar aset lama tidak bercampur.
 
 ## Arah desain dan masalah yang ditemukan
 
@@ -31,7 +242,7 @@ Tahap 1–8 dikirim ke produksi berturut-turut melalui cbfead9, de32ea5, 1e831fd
 4. Tinjau gambar dan interaksi sebelum persetujuan penerbitan. Push ke main memicu Vercel. Perbarui versi cache saat menerbitkan, cek ulang jalur publik, simpan identitas revisi dan cara kembali. Bila ada regresi, kembalikan versi terakhir yang lulus dan pertahankan data pengguna. Tidak ada jadwal otomatis.
 5. Saat pekerjaan berhenti, simpan nomor tahap, bagian terakhir yang diuji, rujukan gambar dan pekerjaan berikutnya. Untuk sesi panjang, catat titik lanjut paling lambat setiap lima jam kerja. Semua pemeriksaan di bagian “Uji penerimaan” merupakan prosedur yang harus dilakukan sebelum menyebut tahap lulus penuh.
 
-## Ringkasan pemeriksaan lokal
+## Arsip pemeriksaan lokal sebelum revisi lanjutan
 
 - npx tsc --noEmit dan npm run build lulus. Build menghasilkan 31 halaman statis. Skrip halaman utama dan admin juga diperiksa terpisah. Satu pengujian node --test tests/ocean.test.js lulus untuk penyimpanan dan data publik.
 - Chrome desktop dan emulasi sentuh memuat pembuka, berpindah dari dermaga ke air dan membuka peta dua skala. Perpindahan ke villa, gerbang, laut lepas, palung, goa dan badai memakai kendali pengujian lokal agar tiap titik dapat dibandingkan. Uji ini belum membuktikan seluruh lintasan renang antarwilayah.
@@ -52,7 +263,7 @@ Tahap 1–8 dikirim ke produksi berturut-turut melalui cbfead9, de32ea5, 1e831fd
 - Emulasi 390 × 844 · Kembali ke laguna 5 detik · 288 × 624 · 85,8 FPS · p95 20,8 ms · terlama 34,9 ms.
 - Pada satu perbandingan awal, pergantian kualitas di laguna menghasilkan jeda 1.806 ms. Setelah mempertahankan material aktif, maksimum pada pengukuran ulang menjadi 91 ms. Hasil per lokasi di atas berasal dari pengukuran berikutnya. Kinerja berubah menurut beban perangkat dan kualitas otomatis. Target 60 FPS stabil masih terbuka.
 - Urutan peninjauan yang disarankan dimulai dari papan proyek dan menu di kedua ukuran. Lanjutkan dengan Oyen, hiu, lantai villa dan tur sampai kontak. Untuk pengujian publik, dahulukan perangkat Android kelas menengah dan Safari iPhone, kontrol dua jempol, cetakan A4, pemulihan GPU serta kinerja saat berpindah lokasi. Gunakan salinan data terpisah untuk uji simpan admin.
-- Belum ada commit, push atau publikasi. Data asli portfolio.json tetap seperti basis Git. Sinkronisasi produksi, data lintas perangkat, pemeriksaan hidup semua tautan eksternal dan penerbitan per tahap belum dilakukan.
+- Rilis diterbitkan per tahap. Data asli portfolio.json tetap sesuai basis Git. Rincian terbaru tercantum pada catatan rilis.
 
 ## Daftar pemeriksaan
 
@@ -1284,7 +1495,7 @@ Jalankan skenario perekrut 15 detik, penjelajah lima menit, tur, dan sesi panjan
 
 **Sisa pekerjaan dan risiko**
 
-Tinjauan visual pemilik, pengujian perangkat fisik dan persetujuan rilis tetap terbuka.
+Pengujian lanjutan di perangkat fisik dan penilaian artistik tetap terbuka.
 
 **Jalur pemulihan**
 
