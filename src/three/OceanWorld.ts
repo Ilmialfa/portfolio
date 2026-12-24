@@ -904,6 +904,28 @@ export class OceanWorld {
     }
   }
 
+  public exportPhoto(){
+    const r=this.renderer,gl=r.getContext()
+    if(gl.isContextLost()||this.racing)return null
+    const size=r.getSize(new THREE.Vector2()),ratio=r.getPixelRatio()
+    const aspect=this.camera.aspect
+    const max=this.data.settings.quality==='low'?1920:3840
+    const width=Math.floor(Math.min(max,max*aspect,r.capabilities.maxTextureSize,Math.sqrt(max*max*9/16*aspect)))
+    const height=Math.floor(width/aspect)
+    if(width<1||height<1||height>r.capabilities.maxTextureSize)return null
+    try{
+      // Render the actual scene once, skipping the bloom chain and its extra framebuffers.
+      r.setDrawingBufferSize(width,height,1)
+      r.render(this.scene,this.camera)
+      const src=r.domElement.toDataURL('image/jpeg',.94)
+      return src.startsWith('data:image/jpeg')?{src,width,height}:null
+    }catch{return null}
+    finally{
+      r.setDrawingBufferSize(size.x,size.y,ratio)
+      if(!gl.isContextLost())this.renderFrame()
+    }
+  }
+
   public captureSnapshotDataUrl(): string {
     try {
       this.renderFrame();

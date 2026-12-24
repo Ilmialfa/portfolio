@@ -705,6 +705,16 @@ const initialDesc = seedData.profile.tagline;
           album.unshift(currentPhoto);album.splice(6);renderMenuTab('photos')
         }))
         else menuTabContent.append(el('p','bs-wa-note','Foto belum siap. Tutup lalu buka menu kembali.'))
+        const result=el('output','bs-wa-note')
+        result.setAttribute('aria-live','polite')
+        if(!world?.racing)menuTabContent.append(btn('Ambil foto baru · hingga 4K',()=>{
+          const frame=world?.exportPhoto()
+          if(!frame){result.textContent='Gagal membuat foto. Gunakan JPEG pratinjau.';return}
+          const save=photo(frame.src,0)
+          save.download='laut-ilmi-'+frame.width+'x'+frame.height+'.jpg'
+          save.click()
+          result.textContent='Foto baru · '+frame.width+' × '+frame.height+' px'
+        }),el('p','bs-wa-note','Foto baru memakai posisi kamera saat ini. Mode Ringan membatasi sisi panjang hingga 1920 piksel.'),result)
         heading('Album sesi · '+album.length+' / 6')
         album.forEach((src,i)=>{
           const img=el('img','album-image');img.src=src;img.alt='Foto penyelaman '+(i+1)
