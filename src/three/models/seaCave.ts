@@ -10,7 +10,7 @@ export interface SeaCaveController {
   dispose: () => void;
 }
 
-import { rooms, isInsideCave, isInsideCaveTunnel } from '../noise';
+import { rooms, seabedHeight, isInsideCave, isInsideCaveTunnel } from '../noise';
 import { assembly } from './coast';
 export function createSeaCave(textures: ProceduralTexturePack, colliders: ColliderRegistry): SeaCaveController {
   const root = new THREE.Group(),
@@ -50,9 +50,10 @@ export function createSeaCave(textures: ProceduralTexturePack, colliders: Collid
       const offset=(j-(peaks-1)/2)*(section===3?8:1.8)
       const height=section===3?14:6+3*Math.cos(j*2+.5)
       const x=cx+offset,z=cz-10-Math.abs(offset)*.4
-      rock.add(new THREE.CylinderGeometry(.24,1.16,height,6),mineral,x,-27+height/2,z)
-      rock.add(new THREE.ConeGeometry(.45,1.61,6),mineral,x,-26.22+height,z)
-      colliders.addCylinder('spire-'+section+'-'+j,x,z,-27,-25.5+height,.91)
+      const floor=seabedHeight(x,z)-.54
+      rock.add(new THREE.CylinderGeometry(.24,1.16,height,6),mineral,x,floor+height/2,z)
+      rock.add(new THREE.ConeGeometry(.45,1.61,6),mineral,x,floor+.78+height,z)
+      colliders.addCylinder('spire-'+section+'-'+j,x,z,floor,floor+1.5+height,.91)
     }
     rock.add(new THREE.RingGeometry(6, r + 3, 56).rotateX(Math.PI / 2), '#1c344a', cx, 6, cz);
     for (let k = 0; k < 16; k++) {

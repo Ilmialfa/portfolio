@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ilmialfaridzi-portfolio-v36';
+const CACHE_NAME = 'ilmialfaridzi-portfolio-v37';
 const PRECACHE_URLS = ['/', '/cv/', '/en/', '/karya/', '/publikasi/', '/admin/', '/teak.svg', '/manifest.webmanifest', '/favicon.svg', '/icon-512.png', '/og-image.png', '/sw-register.js'];
 
 self.addEventListener('install', (event) => {

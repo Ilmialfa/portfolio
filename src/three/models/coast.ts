@@ -269,6 +269,17 @@ export function coast(tex: ProceduralTexturePack,water:T.ShaderMaterial) {
       }
   }
   for (const s of [-1, 1]) bones.orb(s * 0.8, 0.48, 1, 0.58, 0.55, 3.2, linen);
+  // Small tube-worm colonies share a single draw call with the skeleton.
+  for(let colony=0;colony<9;colony++){
+    const side=colony%2?1:-1
+    for(let n=0;n<10;n++){
+      const a=2.4*n,r=.2*Math.sqrt(n)
+      const x=side*(2.25+.38*Math.sin(colony))+r*Math.cos(a),z=-colony*2.35+r*Math.sin(a)
+      const h=.38+.59*Math.abs(Math.sin(a+colony)),floor=bed(x,z-650)-bed(0,-650)-.08
+      bones.add(new T.CylinderGeometry(.055,.085,h,6),'#d9c3aa',x,floor+h/2,z)
+      bones.add(new T.CylinderGeometry(.123,.046,.22,8),n%3?'#e5553c':'#ffb370',x,floor+h+.09,z)
+    }
+  }
   const fall = bones.bake();
   fall.position.set(0, bed(0, -650), -650);
   root.add(fall);
@@ -277,6 +288,7 @@ export function coast(tex: ProceduralTexturePack,water:T.ShaderMaterial) {
     player,
     pod,
     update(t: number, w: WeatherWaveParams, pos: T.Vector3) {
+      fall.visible=Math.abs(pos.z+660)<95&&pos.y< -100
       house.visible = pos.length() < 165;
       const cx = 19.5 + 0.8 * Math.sin(t * 1.8);
       crabs.position.set(cx, bed(cx, 21), 21);
