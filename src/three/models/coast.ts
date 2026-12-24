@@ -95,6 +95,18 @@ export function walker(shirt: string, skin = '#ac6044', style = 0) {
       body.add(upper);
       bones.push(upper, lower);
     }
+  const reading=style===5||style===6
+  if(reading){
+    const book=assembly()
+    for(const side of [-1,1]){
+      book.box(side*.105,0,0,.215,.026,.26,sea,side*.21)
+      book.box(side*.104,.018,0,.204,.024,.247,linen,side*.21)
+      for(let k=0;k<5;k++)book.box(side*.111,.032,-.069+k*.026,.128,.002,.006,wood,side*.21)
+    }
+    const pages=book.bake()
+    pages.position.set(0,1.116,-.427);pages.rotation.x=.46
+    body.add(pages)
+  }
   const last=new V()
   let stride=0,started=false
   return {
@@ -107,8 +119,14 @@ export function walker(shirt: string, skin = '#ac6044', style = 0) {
       const amount=Math.min(1,speed)
       body.position.y=.032*Math.abs(Math.sin(stride))*amount
       body.rotation.y=.075*Math.sin(stride)*amount+.035*Math.sin(t*1.7)
-      body.rotation.z=.024*Math.cos(stride)*amount
+      body.rotation.z=.024*Math.cos(stride)*amount+.009*(1-amount)*Math.sin(t*1.21+style)
+      body.rotation.x=reading?-.078+.01*Math.sin(t*.93):0
       bones.forEach((b,i)=>{
+        if(reading&&i>=4){
+          b.rotation.x=i%2?1.28+.018*Math.sin(t*1.7):.54
+          b.rotation.z=(i>=6?-1:1)*(i%2?.23:.05)
+          return
+        }
         const phase=stride+(i%4>=2?Math.PI:0)
         const f=Math.sin(phase)*amount
         b.rotation.x=i%2?(i>3?.22+.21*Math.max(0,f):-.64*Math.max(0,Math.cos(phase))*amount):f*(i>3?-.44:.58)
@@ -321,8 +339,9 @@ export function coast(tex: ProceduralTexturePack,water:T.ShaderMaterial) {
         g.root.visible = pos.length() < 80;
         if(i<3){
           g.root.position.set(x,i===1?Math.max(bed(x,z),4.42-Math.ceil((25.215-x)/.45)*.32):bed(x,z),z)
-          g.root.rotation.y=Math.atan2(.05,-Math.cos(t*.27+i))
-          g.move(t+i,Math.abs(Math.cos(t*.27+i)),i===1)
+          const heading=Math.atan2(.19,-Math.cos(t*.27+i))
+          g.root.rotation.y=heading
+          g.move(t+i,Math.abs(Math.cos(t*.27+i)),i===1&&Math.sin(t*.52)>.3)
         }else if (i === 3) {
           g.root.position.set(5, 2.65, -1.6);
           g.root.rotation.y = 0;
@@ -330,7 +349,7 @@ export function coast(tex: ProceduralTexturePack,water:T.ShaderMaterial) {
         }else if(i>3){
           const side=i===4?1:-1
           g.root.position.set(31.95,4.44,25+side*5.25);
-          g.root.rotation.y=-Math.PI/2+.13*Math.cos(t*.8+i)
+          g.root.rotation.y=Math.PI/2+.08*Math.cos(t*.52+i)
           g.move(t,0)
         }
       });
